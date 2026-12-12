@@ -10,8 +10,31 @@ const bench=()=>ticket===2&&Y<2&&abs(abs(X)-3.18)<1.26&&abs(Z-128.42)<1.32
 const panels=[-1,1].map(s=>({open:false,t:0,box:[s*3.18,0,128.42,2,2,.12,1]}))
 const sideDoor=()=>panels[X>0?1:0]
 const bays=[[1,-1],[1,1],[-1,1],[-1,-1]].map(([x,z])=>({x:x*(22+8*sin(7*PI/30)),z:144+z*(6+8*cos(7*PI/30)),t:0,open:false}))
+// The shader and collision segments share each pivot and rotation.
+const hinges=new Float32Array(32)
+function leaf(o,s,t){
+ let sx=Math.sign(o.x),sz=Math.sign(o.z-144),points=[]
+ for(let j=2;j>=0;j--){
+ let a=(7-sx*sz*s*j)*PI/30
+ points.push([sx*(22+8*sin(a)),144+sz*(6+8*cos(a))])
+ }
+ let [x,z]=points[0],a=-s*1.36*t*t*(3-2*t),c=cos(a),b=sin(a)
+ return {x,z,c,b,points:points.map(([u,v])=>[x+c*(u-x)-b*(v-z),z+b*(u-x)+c*(v-z)])}
+}
+function hitsLeaf(o,x,z,t,r=.38){
+ if(hypot(o.x-x,o.z-z)>4)return false
+ for(let s of [-1,1]){
+ let p=leaf(o,s,t).points
+ for(let j=0;j<2;j++){
+ let [u,v]=p[j],dx=p[j+1][0]-u,dz=p[j+1][1]-v
+ let q=clamp(((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz),0,1)
+ if(hypot(x-u-q*dx,z-v-q*dz)<r)return true
+ }
+ }
+ return false
+}
 const nearBay=()=>ticket===2&&Y<1.6&&bays.find(o=>hypot(o.x-X,o.z-Z)<2.57)
-const openPanel=b=>b[6]>=20&&b[6]<24?bays[b[6]-20].t>.87:panels.some(o=>o.box===b&&o.t>.93)
+const openPanel=b=>b[6]>=20&&b[6]<24?true:panels.some(o=>o.box===b&&o.t>.93)
 function tell(s){notice=s;hold=2.3}
 let iceOpen=false,iceSlide=0
 const iceDoor=[0,0,129.89,2,3,.14,1]
@@ -61,7 +84,7 @@ function inside(b,x,z,r=.29){return abs(x-b[0])<b[3]/2+r&&abs(z-b[2])<b[5]/2+r}
 function radialLane(x,z){
  if(z>158&&(abs(x-9)<.77||abs(x+11)<.77))return true
  if(abs(x)<22||abs(z-144)<6)return false
- let a=Math.atan2(abs(x)-22,abs(z-144)-6),mid=x*(z-144)<0?9:7
+ let a=Math.atan2(abs(x)-22,abs(z-144)-6),mid=12
  return abs(a-mid*PI/30)<PI/30-.23/(8+radius(x,z))
 }
 function stairPath(x,z){
@@ -90,7 +113,8 @@ let ledge=null,vault=null
 function tick(dt){
  for(let o of bays){
  if(o.t>.87&&abs(radius(X,Z))<.66&&hypot(o.x-X,o.z-Z)<2.3)o.open=true
- o.t=clamp(o.t+(o.open?1:-1)*dt*.83,0,1)
+ let next=clamp(o.t+(o.open?1:-1)*dt*.83,0,1)
+ if(Y>2.5||!hitsLeaf(o,X,Z,next))o.t=next
  }
  for(let o of panels)o.t=clamp(o.t+(o.open?2:-2)*dt,0,1)
  if(iceSlide>.94&&abs(Z-129.89)<.52&&abs(X)<1.3)iceOpen=true
@@ -157,6 +181,7 @@ function tick(dt){
  if(abs(z-84)<.5&&abs(x)<18.4&&abs(x)>1.65)return
  let r=radius(x,z),lane=radialLane(x,z)
  if(indoors()){
+ if(Y<2.5&&bays.some(o=>hitsLeaf(o,x,z,o.t)))return
  let oldR=radius(X,Z)
  if(radialLane(X,Z)&&!lane&&(r>2.42&&r<11.6||r>16&&r<27.21))return
  if(r>2.4&&r<11.6&&Y<3.6&&!lane&&!(z<130&&abs(x)<17.1))return
@@ -243,6 +268,13 @@ function renderHeight(){
  let offset=(st[0]%1-.5)*st[2]
  return Y+offset*clamp(hypot(dxVisual,0),0,1)
 }
+// Solid envelope of the four recessed shutter portals, including trim.
+function portalBlocksCamera(x,y,z){
+ const dx=abs(x)-22,dz=abs(z-144)-6
+ if(dx<0||dz<0||y>3.56)return false
+ const r=hypot(dx,dz)
+ return r>=10.08&&r<=19.24&&abs(Math.atan2(dx,dz)-7*PI/30)<=PI/15+.22/r
+}
 function draw(){heroPass();
  let r=min(devicePixelRatio,1.5,1750/innerWidth),w=Math.floor(innerWidth*r),h=Math.floor(innerHeight*r)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
@@ -250,29 +282,67 @@ function draw(){heroPass();
  let front=[sin(yaw)*cos(pitch),-sin(pitch),cos(yaw)*cos(pitch)],right=[cos(yaw),0,-sin(yaw)],up=[sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]
  let closeView=inspect&&locker();let stadium=indoors(),focus=closeView?1.52:locker()?1.28:1.48+(stadium?.2*clamp((Z-106)/8,0,1):0)
  let eye=[X,cameraY+focus,Z]
- for(let t=.12;t<=boom&&!closeView;t+=.05){
- let e=[X-front[0]*t,cameraY+focus-front[1]*t,Z-front[2]*t]
- let [u,h,v]=e
+ function blocked(u,h,v){
+ if(stadium&&portalBlocksCamera(u,h,v))return true
+ if(stadium&&h<2.58&&bays.some(o=>hitsLeaf(o,u,v,o.t,.145)))return true
  if(stadium&&!locker()&&!(Y<2&&service(u,v))){
  let r=hypot(max(0,abs(u)-22),max(0,abs(v-144)-6))-8
  let tunnel=v<114&&abs(u)<3&&h<6.63
  let level=r<2.4?.05:r<11.6?.12+Math.floor((r-2.4)*15/9.2)*.232:r<16?3.6:r<27.21?3.89+Math.floor((r-16)/.59)*.29:9.11
  let aisle=radialLane(u,v)||v<144&&(r<11.6?abs(u)<1.78:abs(abs(u)-6.5)<1.66)
- if(!tunnel&&(r>=32.2||abs(r)<.14&&h<2.55&&!bays.some(o=>o.t>.87&&hypot(o.x-u,o.z-v)<1.5)&&!(iceSlide>.94&&abs(u)<.9&&v<144)||h<level+(!aisle&&(r>=2.4&&r<11.6||r>=16&&r<27.21)?1.01:.16)))break
+ if(!tunnel&&(r>=32.2||abs(r)<.14&&h<2.55&&!bays.some(o=>hypot(o.x-u,o.z-v)<1.57)&&!(iceSlide>.94&&abs(u)<.9&&v<144)||h<level+(!aisle&&(r>=2.4&&r<11.6||r>=16&&r<27.21)?1.01:.16)))return true
  }
- if(colliders.some(b=>b[6]!==3&&!openPanel(b)&&!(b===iceDoor&&iceSlide>.94)&&!(b===door&&gate>.65)&&!(b===turn&&scan>.92)&&h>b[1]-.12&&h<b[1]+b[4]+.12&&inside(b,u,v,.13)))break
- eye=e
+ return colliders.some(b=>b[6]!==3&&!openPanel(b)&&!(b===iceDoor&&iceSlide>.94)&&!(b===door&&gate>.65)&&!(b===turn&&scan>.92)&&h>b[1]-.12&&h<b[1]+b[4]+.12&&inside(b,u,v,.13))
  }
- if(!closeView)boom=min(boom,hypot(X-eye[0],Z-eye[2],cameraY+focus-eye[1])+.05)
+ if(!closeView){
+ // Never start the camera at the target. Orbit up if an obstacle
+ // leaves less than a shoulder's clearance behind the player.
+ const base=renderHeight(),safe=1.03
+ let reach=0
+ for(let t=.06;t<=max(boom,safe)+.001;t+=.04){
+ let e=[X-front[0]*t,cameraY+focus-front[1]*t,Z-front[2]*t]
+ if(blocked(...e))break
+ reach=t;eye=e
+ }
+ if(reach<safe||hypot(eye[0]-X,eye[2]-Z,eye[1]-clamp(eye[1],base,base+1.77))<.58){
+ let angle=max(pitch,Math.acos(min(1,reach/safe)))
+ for(;angle<PI/2;angle+=.055){
+ let d=safe*cos(angle)
+ let e=[X-sin(yaw)*d,base+1.46+safe*sin(angle),Z-cos(yaw)*d]
+ if(blocked(...e))continue
+ // Check the whole alternative sightline, including the lintel.
+ let clear=true
+ for(let f=.05;f<1;f+=.05){
+ if(blocked(X+(e[0]-X)*f,base+1.46+safe*sin(angle)*f,Z+(e[2]-Z)*f)){clear=false;break}
+ }
+ if(clear)break
+ }
+ angle=min(PI/2,angle)
+ front=[sin(yaw)*cos(angle),-sin(angle),cos(yaw)*cos(angle)]
+ up=[sin(yaw)*sin(angle),cos(angle),cos(yaw)*sin(angle)]
+ eye=[X-front[0]*safe,base+1.46-front[1]*safe,Z-front[2]*safe]
+ }
+ boom=max(safe,min(boom,reach+.05))
+ }
  for(let p of [sky,main]){
  g.useProgram(p);g.uniform3fv(loc('front',p),front);g.uniform3fv(loc('rightV',p),right);g.uniform3fv(loc('upV',p),up);let lens=locker()?(closeView?1.45:1.55):1.98;g.uniform2f(loc('scale',p),lens*h/w,lens)
  if(p===sky){g.disable(g.DEPTH_TEST);g.bindVertexArray(null);g.drawArrays(g.TRIANGLES,0,3);g.enable(g.DEPTH_TEST)}
  }
- g.uniform3fv(loc('eye'),eye);g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform1f(loc('gate'),gate);g.uniform1f(loc('clock'),clock);g.uniform1f(loc('scan'),scan);g.uniform1f(loc('iceSlide'),iceSlide);g.uniform1f(loc('home'),panels[1].t);g.uniform1f(loc('away'),panels[0].t);g.uniform4fv(loc('bays'),bays.map(o=>o.t))
+ g.uniform3fv(loc('eye'),eye);g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform1f(loc('gate'),gate);g.uniform1f(loc('clock'),clock);g.uniform1f(loc('scan'),scan);g.uniform1f(loc('iceSlide'),iceSlide);g.uniform1f(loc('home'),panels[1].t);g.uniform1f(loc('away'),panels[0].t);for(let j=0;j<8;j++){
+ let o=bays[j%4],{x,z,c,b}=leaf(o,j<4?-1:1,o.t)
+ hinges.set([x,z,c,b],j*4)
+ }
+ g.uniform4fv(loc('hinges[0]'),hinges)
  g.uniform1i(loc('pass'),0);g.bindVertexArray(land);if(indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)){g.drawElements(g.TRIANGLES,insideEnd-insideStart,g.UNSIGNED_INT,insideStart*4);g.drawElements(g.TRIANGLES,scene.idx.length-scene.doorStart,g.UNSIGNED_INT,scene.doorStart*4)}
  else if(Z<72){g.drawElements(g.TRIANGLES,insideStart,g.UNSIGNED_INT,0);g.drawElements(g.TRIANGLES,scene.idx.length-insideEnd,g.UNSIGNED_INT,insideEnd*4)}
  else g.drawElements(g.TRIANGLES,scene.idx.length,g.UNSIGNED_INT,0)
  g.uniform4fv(loc('bones[0]'),mix);g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView)g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0);hud()
+}
+if(location.hash==='#gates'){
+ reset(3);ticket=2;scan=1;Y=cameraY=.05
+ X=22+5.8*sin(7*PI/30);Z=138-5.8*cos(7*PI/30)
+ heading=yaw=PI-7*PI/30;pitch=.1
+ el('info').classList.remove('tutorial')
 }
 if(location.hash==='#locker')onkeydown({code:'Digit4'})
 let stamp=performance.now()

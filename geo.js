@@ -414,8 +414,10 @@ function oval(i,d,y){
  return [sx*(Math.min(t,22)+(8+d)*sin(a)),y,144+sz*(Math.min(6,2*(40-t))+(8+d)*cos(a))]
 }
 const serviceGates=[29,51,109,131],bay=i=>serviceGates.findIndex(n=>i>=n-2&&i<n+2)
+const stairs=[33,34,45,46,70,71,90,91,113,114,125,126]
 function band(d,h,D,H,c,skip=false){
  for(let i=0;i<160;i++){let p=oval(i+.5,d,h)
+ if(d>=2.39&&d<10.98&&bay(i)>=0)continue
  if(d<=0&&D<=0&&(bay(i)>=0||abs(p[0])<1&&p[2]<144))continue
  if(d>=2.39&&d<9.7&&p[2]<144&&abs(p[0])<17&&abs(p[0])>14)continue
  if(d>=2.39&&d<3.6&&p[2]<144&&abs(p[0])>2&&abs(p[0])<14)continue
@@ -437,7 +439,7 @@ for(let side of [-1,1]){
  for(let q of [-1,1]){
  for(let j=0;j<=60;j++){
  let a=j*PI/120
- for(let r of [7.95,10.51])if(r<8||!((side!==q?j>31&&j<41:j>23&&j<33)))bounds.push([side*(22+r*sin(a)),0,144+q*(6+r*cos(a)),.3,4,.3,r<8&&j>20&&j<36?20+(side<0?2:0)+(q===side?1:0):3])
+ for(let r of [7.95,10.51])if(r<8||!((j>43&&j<53)))bounds.push([side*(22+r*sin(a)),0,144+q*(6+r*cos(a)),.3,4,.3,r<8&&j>20&&j<36?20+(side<0?2:0)+(q===side?1:0):3])
  }
  }
 }
@@ -594,9 +596,8 @@ for(let y of [1.804,2.102]){
  ribbon(0x989daf,y,.04,y,.558,33)
  ribbon(chrome,y-.04,.558,y,.558,33)
 }
-label(0,(u,t)=>rail((u-.5)*2.34,2.682-t*.267,.018),12)
-let mark=v.length;crest(-14.78,2.54,105.339,.137,false)
-for(let j=mark;j<v.length;j+=10){v[j]=-29.56-v[j];v[j+6]=.11;v[j+7]=.14;v[j+8]=.32}
+// Single wall graphic with the dragon replacing O.
+photo(0,1112,2706,226,66,(u,t)=>rail((u-.5)*1.65,2.85-t*.482,.018),12)
 for(let side of [-1,1]){
  let sign=(i,y,h,l,r)=>label(i,(u,t)=>rail(side*(l+r)/2+(u-.5)*(r-l),y-h*t,.014),84)
  sign(side<0?1:2,2.72,.234,1.88,end-.34)
@@ -791,7 +792,8 @@ for(let upper of [false,true]){
  let x=p[0]+dx*(a+.5)/n,z=p[2]+dz*(a+.5)/n
  if(z<144&&(upper?(j<11&&abs(x)<3.05||abs(abs(x)-6.5)<1.85):abs(x)<2.06))continue
  if(!upper&&z<144&&((j<12&&abs(x)<17&&abs(x)>14)||(j<2&&abs(x)>2&&abs(x)<14)))continue
- if([30,31,50,51,70,71,90,91,110,111,130,131].includes(i)){if(a===0)beam(0xb6cbdd,oval(i,d+.08,h+.03),oval(i+1,d+.08,h+.03),.068);continue}
+ if(!upper&&j<14&&bay(i)>=0)continue
+ if(stairs.includes(i)){if(a===0)beam(0xb6cbdd,oval(i,d+.08,h+.03),oval(i+1,d+.08,h+.03),.068);continue}
  seat([x,h,z],dx/len,dz/len,upper?pick([0x871f35,0x9d2439,0x73223b]):pick([0x1b5799,0x1c4d99,0x1467b6,0x1f55a4]))
  }
  }
@@ -844,8 +846,8 @@ for(let i=0;i<160;i++){
  oriented(13.8,3.38,4.44,.22)
  oriented(29.95,8.95,5.53,.16)
  let [x,,z]=oval(i+.5,14,0)
- if([30,31,50,51,70,71,90,91,110,111,130,131].includes(i)){
- if(i%2===0){
+ if(stairs.includes(i)){
+ if(stairs.indexOf(i)%2===0){
  for(let upper of [false,true]){
  let step=upper?.59:9.2/15
  for(let j=0;j<(upper?19:15);j++){
@@ -953,8 +955,38 @@ for(let s of [-1,1]){
 }
 for(let [n,mid] of serviceGates.entries()){
  group('ServiceGate'+n)
- mode=20+n
- for(let i=mid-2;i<mid+2;i++){
+ mode=9
+ // Recessed maintenance portal under the lower bowl
+ let pt=(u,d,y)=>oval(mid+u,d,y)
+ let span=(c,d,y,h,r=2)=>{for(let k=-r;k<r;k++)face(c,pt(k,d,y),pt(k+1,d,y),pt(k+1,d,h),pt(k,d,h))}
+ for(let k=-2;k<2;k++){
+ for(let y of [.05,3.04])face(y<1?0x293342:0x151f2c,pt(k,2.4,y),pt(k+1,2.4,y),pt(k+1,10.99,y),pt(k,10.99,y))
+ }
+ for(let s of [-2,2]){
+ let p=(d,y)=>pt(s,d,y)
+ face(0x303b49,p(2.4,.05),p(10.99,.05),p(10.99,3.15),p(2.4,3.15))
+ for(let j=0;j<14;j++){
+ let d=2.4+j*9.2/15,h=.12+j*.232
+ face(0x455061,p(d,h),p(d+.614,h),p(d+.614,3.15),p(d,3.15))
+ }
+ beam(steel,p(2.4,.05),p(2.4,3.18),.19)
+ beam(gold,p(2.29,.08),p(2.29,.87),.105)
+ beam(steel,p(2.4,3.25),p(10.99,3.25),.075)
+ }
+ span(ink,2.78,.05,3.09)
+ for(let j=0;j<22;j++){
+ let y=.08+j*.124
+ span(j%2?0x75808b:0x78838e,2.73,y,y+.117)
+ span(0xa6b1bb,2.724,y+.096,y+.111)
+ }
+ span(ink,2.4,2.79,3.27)
+ span(steel,2.39,3.18,3.26)
+ span(0x39485d,2.4,3.27,3.37)
+ mode=8
+ for(let k=-2;k<2;k++)beam(0xfff0cc,pt(k,2.36,2.87),pt(k+1,2.36,2.87),.043)
+ for(let s of [-1,1])beam(red,pt(s*1.82,2.33,3),pt(s*1.68,2.33,3),.09)
+ for(let i=mid-2;i<mid+2;i++){ 
+ mode=(i<mid?20:24)+n
  let panel=(c,l,h,d)=>face(c,oval(i,d,l),oval(i+1,d,l),oval(i+1,d,h),oval(i,d,h))
  panel(0xe4e9ef,.045,1.15,0)
  panel(gold,.05,.22,-.026)
@@ -964,8 +996,12 @@ for(let [n,mid] of serviceGates.entries()){
  panel(0x465269,1.32,2.18,-.034)
  for(let j=0;j<6;j++)panel(0x192132,1.33+j*.14,1.35+j*.14,-.045)
  }
- for(let k of [-2,0,2])beam(ink,oval(mid+k,0,.06),oval(mid+k,0,2.44),.07)
- for(let d of [-.087,.087])beam(orange,oval(mid-.33,d,.67),oval(mid+.33,d,.67),.076)
+ for(let s of [-1,1]){
+ mode=(s<0?20:24)+n
+ for(let k of [s*2,s*.022])beam(ink,pt(k,0,.06),pt(k,0,2.44),.065)
+ for(let d of [-.087,.087])beam(orange,pt(s*.08,d,.67),pt(s*.39,d,.67),.076)
+ for(let y of [.32,1.04,2.11])beam(steel,pt(s*2,0,y),pt(s*2,0,y+.19),.115)
+ }
 }
 group("IceGate")
 mode=11

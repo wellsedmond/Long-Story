@@ -15,7 +15,7 @@ function program(v,f){
 }
 const light=`vec3 sun=normalize(vec3(-.87,.69,.25));vec3 shadowPos(vec3 a){vec3 q=a-vec3(0,7,33);vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,q)/88.,dot(cross(r,sun),q)/88.,-dot(sun,q)/185.);}vec3 localPos(vec3 p){vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,p)/3.,dot(cross(r,sun),p)/3.,-dot(sun,p)/6.);}`
 let vs=`layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 col;layout(location=3) in float kind;layout(location=4) in vec2 ids;
-uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,scan,iceSlide,home,away;uniform vec4 bays;uniform vec2 scale;uniform int pass;uniform vec4 bones[69];
+uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,scan,iceSlide,home,away;uniform vec4 bays;uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[69];
 out vec3 P,N,C;flat out float K;
 `+light+`
 vec3 skin(vec4 v){int a=int(ids.x)*3,b=int(ids.y)*3;return vec3(dot(mix(bones[a],bones[b],kind),v),dot(mix(bones[a+1],bones[b+1],kind),v),dot(mix(bones[a+2],bones[b+2],kind),v));}
@@ -32,7 +32,11 @@ void main(){
  P.z+=sin(t)*3.25+off*.34*a;
  P.y+=.034*abs(f)+(part>0.&&part<3.?.065*max(0.,a):0.);
  P.x+=.12*sin(t*2.);K=0.;
- }else if(kind>=20.&&kind<24.){P.y+=3.15*bays[int(kind)-20];}else if(kind==13.){P.x+=2.*home;P.z-=.18*home;}else if(kind==14.){P.x-=2.*away;P.z-=.18*away;}else if(kind==11.){P.x+=2.12*iceSlide;}else if(kind==6.){P.y-=1.42*scan;}
+ }else if(kind>=20.&&kind<28.){
+ vec4 hinge=hinges[int(kind)-20];
+ mat2 rot=mat2(hinge.z,hinge.w,-hinge.w,hinge.z);
+ P.xz=hinge.xy+rot*(P.xz-hinge.xy);N.xz=rot*N.xz;K=9.;
+ }else if(kind==13.){P.x+=2.*home;P.z-=.18*home;}else if(kind==14.){P.x-=2.*away;P.z-=.18*away;}else if(kind==11.){P.x+=2.12*iceSlide;}else if(kind==6.){P.y-=1.42*scan;}
  else if(abs(kind)==5.){P.x+=sign(kind)*gate*1.95;K=0.;}
  if(pass==3){gl_Position=vec4(localPos(P-player),1);return;}if(pass==2){gl_Position=vec4(shadowPos(P),1);return;}
  vec3 d=P-eye;float z=dot(d,front);gl_Position=vec4(scale*vec2(dot(d,rightV),dot(d,upV)),z*1.00045-.14003,z);
@@ -152,7 +156,16 @@ void main(){
  float wall=max(abs(a.x)-2.4,abs(a.y)-4.);
  float glow=.9+.095*cos(3.14*a.x)*cos(3.14*a.y);
  float spec=pow(abs(dot(reflect(-v,n),normalize(vec3(.1,1.,.5)))),10.);
- if(K==31.)c=texture(kit,C.xy).rgb*C.z*(.97+.08*glow);
+ if(K==31.){
+ c=texture(kit,C.xy).rgb*C.z*(.97+.08*glow);
+ vec2 uv=C.xy*4096.;
+ if(uv.x>1110.&&uv.x<1340.&&uv.y>2705.&&uv.y<2773.){
+ vec3 ink=texture(kit,C.xy).rgb;
+ if(ink.r-ink.b>.32)discard;
+ float coverage=1.-smoothstep(.055,.32,ink.r-ink.b);
+ c=mix(vec3(.9333,.5451,.098)*(.94+.08*cos(4.*P.y)),ink,coverage);
+ }
+ }
  else if(K==33.||K==34.){
  vec3 rv=reflect(-v,n);
  float shine=.55+.23*sin(rv.x*9.+rv.z*13.)+.22*cos(rv.y*17.);
@@ -175,7 +188,7 @@ void main(){
  float wall=min(2.95-abs(a.x),P.z-106.32);
  if(P.y<.054)c=vec3(.69,.67,.626)*(.74+.26*smoothstep(-.1,.7,wall))+.02*grain;
  if(P.y<.59)c*=.85+.15*smoothstep(.04,.44,wall);
- if(K==31.&&P.y>2.3) c*=1.08;
+ if(K==31.&&P.y>2.3&&abs(a.x)>.84) c*=1.08;
  if(K==32.&&P.y<.6)c*=.88+.12*sin(30.*P.y);
  if(K==33.)c+=.23*pow(abs(sin(4.*a.x+5.*a.y+v.x)),6.);
  if(K==39.)c+=.18;
