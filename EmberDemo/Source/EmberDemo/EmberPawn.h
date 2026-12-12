@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/GameModeBase.h"
@@ -84,6 +84,16 @@ private:
  float GateT=0,Energy=1,UpInput=0,AcrossInput=0;
  double SurfaceTop=0;
  FVector WallNormal=FVector::ZeroVector;
+ UPROPERTY() TObjectPtr<class AMascotQuest> Mascot;
+ float KickTime=0;
+ bool bKickContact=false, bJournalOpen=false;
+ bool MaskedInput() const;
+ void Kick();
+ void QuestJournal();
+ void QuestChoice0();
+ void QuestChoice1();
+ void QuestChoice2();
+ void ChooseQuest(int32 Choice);
  void Run();
  void Walk();
  void Forward(float V);

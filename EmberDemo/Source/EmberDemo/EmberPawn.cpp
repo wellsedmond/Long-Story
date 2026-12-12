@@ -1,4 +1,6 @@
-#include "EmberPawn.h"
+﻿#include "EmberPawn.h"
+#include "MascotQuest.h"
+#include "EngineUtils.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/BoxComponent.h"
@@ -81,11 +83,16 @@ void AEmberPawn::SetupPlayerInputComponent(UInputComponent* Input)
  Input->BindAction("Jump",IE_Pressed,this,&AEmberPawn::Grab);
  Input->BindAction("Jump",IE_Released,this,&AEmberPawn::ReleaseGrip);
  Input->BindAction("Interact",IE_Pressed,this,&AEmberPawn::Interact);
+ Input->BindAction("Kick",IE_Pressed,this,&AEmberPawn::Kick);
+ Input->BindAction("QuestJournal",IE_Pressed,this,&AEmberPawn::QuestJournal);
+ Input->BindAction("QuestChoice0",IE_Pressed,this,&AEmberPawn::QuestChoice0);
+ Input->BindAction("QuestChoice1",IE_Pressed,this,&AEmberPawn::QuestChoice1);
+ Input->BindAction("QuestChoice2",IE_Pressed,this,&AEmberPawn::QuestChoice2);
  Input->BindAction("Run",IE_Pressed,this,&AEmberPawn::Run);
  Input->BindAction("Run",IE_Released,this,&AEmberPawn::Walk);
 }
-void AEmberPawn::Forward(float V){UpInput=V;if(OnWall||Vaulting||RollTime>0)return;AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V);}
-void AEmberPawn::Right(float V){AcrossInput=V;if(OnWall||Vaulting||RollTime>0)return;AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V);}
+void AEmberPawn::Forward(float V){UpInput=V;if(MaskedInput()||KickTime>0||OnWall||Vaulting||RollTime>0)return;AddMovementInput(FRotator(0,GetControlRotation().Yaw,0).Vector(),V);}
+void AEmberPawn::Right(float V){AcrossInput=V;if(MaskedInput()||KickTime>0||OnWall||Vaulting||RollTime>0)return;AddMovementInput(FRotator(0,GetControlRotation().Yaw+90,0).Vector(),V);}
 void AEmberPawn::Run(){Fast=true;}
 void AEmberPawn::Walk(){Fast=false;}
 void AEmberPawn::BeginPlay()
@@ -135,6 +142,15 @@ void AEmberPawn::Tick(float Dt)
 {
  Super::Tick(Dt);
  UpdatePark(Dt);
+ if(KickTime>0)
+ {
+  KickTime=FMath::Max(0.f,KickTime-Dt);
+  if(!bKickContact&&KickTime<=.38f)
+  {
+   bKickContact=true;
+   if(Mascot)Mascot->TryKick(this);
+  }
+ }
  if(Frames.IsEmpty())return;
  if(GetActorLocation().Z<-500){SetActorLocation(FVector(0,0,100));GetCharacterMovement()->StopMovementImmediately();}
  const float Speed=GetVelocity().Size2D();
@@ -163,10 +179,36 @@ void AEmberPawn::Tick(float Dt)
   Palette[j]=Ready&&!Vaulting&&RollTime<=0?FMath::Lerp(Palette[j],Target,FMath::Min(1.f,Dt*25)):Target;
  }
  Ready=true;
+ float KickPalette[276];
+ const float* SkinPalette=Palette;
+ if(KickTime>0)
+ {
+  FMemory::Memcpy(KickPalette,Palette,sizeof(Palette));
+  const float Angle=1.6f*FMath::Sin(PI*(1.f-KickTime/.66f));
+  const FVector Pivot(0,9.204,67.50);
+  const float* Hip=Palette+11*12;
+  const FVector Center(
+   Hip[0]*Pivot.X+Hip[1]*Pivot.Y+Hip[2]*Pivot.Z+Hip[3],
+   Hip[4]*Pivot.X+Hip[5]*Pivot.Y+Hip[6]*Pivot.Z+Hip[7],
+   Hip[8]*Pivot.X+Hip[9]*Pivot.Y+Hip[10]*Pivot.Z+Hip[11]);
+  const float C=FMath::Cos(Angle),S=FMath::Sin(Angle);
+  for(int32 Bone=11;Bone<=14;Bone++)
+  {
+   const int32 O=Bone*12;
+   for(int32 J=0;J<4;J++)
+   {
+    const double CX=J==3?Center.X:0.,CZ=J==3?Center.Z:0.;
+    const double X=Palette[O+J]-CX,Z=Palette[O+8+J]-CZ;
+    KickPalette[O+J]=C*X-S*Z+CX;
+    KickPalette[O+8+J]=S*X+C*Z+CZ;
+   }
+  }
+  SkinPalette=KickPalette;
+ }
  for(int i=0;i<Base.Num();i++){
   const auto& Skin=Weights[i];
-  const float* A=Palette+Skin.A*12;
-  const float* B=Palette+Skin.B*12;
+  const float* A=SkinPalette+Skin.A*12;
+  const float* B=SkinPalette+Skin.B*12;
   const FVector& P=Base[i];const FVector& N=Normal[i];
   for(int j=0;j<3;j++,A+=4,B+=4){
    float X=FMath::Lerp(A[0],B[0],Skin.W),Y=FMath::Lerp(A[1],B[1],Skin.W),Z=FMath::Lerp(A[2],B[2],Skin.W);
@@ -185,7 +227,7 @@ void AEmberPawn::MakePark()
  FMemoryReader R(Data);
  int32 Num,NumIndices,GateStart,Count;
  R<<Num<<NumIndices<<GateStart<<Count;
- if(Num<1||Num>1650000||NumIndices<1||NumIndices>2400000||GateStart<=0||GateStart>=NumIndices||Count<0||Count>3600||Data.Num()!=16+40*Num+4*NumIndices+28*Count)return;
+ if(Num<1||Num>2200000||NumIndices<1||NumIndices>3500000||GateStart<=0||GateStart>=NumIndices||Count<0||Count>3600||Data.Num()!=16+40*Num+4*NumIndices+28*Count)return;
  TArray<FVector> P,N;
  TArray<FVector2D> KitUV;
  TArray<FColor> C;
@@ -219,14 +261,13 @@ void AEmberPawn::MakePark()
   if(k==2)B->ComponentTags.Add(TEXT("Parkour"));
  }
  GateBlock=MakeBox(FVector(8400,0,515),FVector(15,200,155));
- TurnBlock=MakeBox(FVector(9550,0,597.5),FVector(11,126,237.5));
  auto BuildPiece=[&](int32 Begin,int32 End,int32 Key,FVector Pivot){
   auto* Piece=NewObject<UProceduralMeshComponent>(Site);
   Piece->SetupAttachment(Park);Piece->SetRelativeLocation(Pivot);
   Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);Piece->RegisterComponent();
-  TArray<FVector> DP,DN;TArray<FColor> DC;TArray<int32> DI;
-  for(int32 j=Begin;j<End;j++){int32 Id=I[j];if(int32(K[Id])!=Key)continue;DI.Add(DP.Num());DP.Add(P[Id]-Pivot);DN.Add(N[Id]);DC.Add(C[Id]);}
-  Piece->CreateMeshSection(0,DP,DI,DN,TArray<FVector2D>(),DC,TArray<FProcMeshTangent>(),false);
+  TArray<FVector> DP,DN;TArray<FColor> DC;TArray<int32> DI;TArray<FVector2D> DUV;
+  for(int32 j=Begin;j<End;j++){int32 Id=I[j];if(int32(K[Id])!=Key)continue;DI.Add(DP.Num());DP.Add(P[Id]-Pivot);DN.Add(N[Id]);DC.Add(C[Id]);DUV.Add(KitUV[Id]);}
+  Piece->CreateMeshSection(0,DP,DI,DN,DUV,DC,TArray<FProcMeshTangent>(),false);
   Piece->SetMaterial(0,Body->GetMaterial(0));return Piece;
  };
  LeftDoor=BuildPiece(GateStart,NumIndices,-5,FVector::ZeroVector);
@@ -238,18 +279,43 @@ void AEmberPawn::MakePark()
  HomeBlock=MakeBox(FVector(12842,318,100),FVector(6,100,100));
  AwayBlock=MakeBox(FVector(12842,-318,100),FVector(6,100,100));
  IceDoor=BuildPiece(GateStart,NumIndices,11,FVector::ZeroVector);
- Scanner=BuildPiece(GateStart,NumIndices,6,FVector::ZeroVector);
+
  int32 FirstNPC=GateStart;
  while(FirstNPC>0&&K[I[FirstNPC-1]]>=100.f)--FirstNPC;
- for(int32 Id=0;Id<12;Id++){
-  FBox Area(ForceInit);
-  for(int32 j=FirstNPC;j<GateStart;j++)if(int32(K[I[j]])==100+Id*10)Area+=P[I[j]];
-  if(!Area.IsValid)continue;
-  for(int32 Part=0;Part<5;Part++){
-   FVector Pivot=Area.GetCenter();Pivot.Z=Part<3?93.5:143.;
-   CrowdRest.Add(Pivot);
-   Crowd.Add(BuildPiece(FirstNPC,GateStart,100+Id*10+Part,Pivot));
-  }
+ // The current arena mesh contains the foyer at the same coordinates as the browser.
+ // Axis-aligned vestibule collision already covers the front entrance.
+ for(int32 Segment=0;Segment<128;Segment++)
+ {
+  const double A=2.*PI*(Segment-.5)/128., B=2.*PI*(Segment+.5)/128.;
+  auto Ring=[&](double Angle,double R,double Height){return FVector(14400.-R*FMath::Cos(Angle),R*1.22*FMath::Sin(Angle),Height);};
+  const FVector L=Ring(A,5310,351),H=Ring(B,5310,351);
+  const FRotator Rotation(0,(H-L).Rotation().Yaw-90.,0);
+  MakeBox((L+H)*.5,FVector(375,FVector::Dist(L,H)*.5+22,12))->SetRelativeRotation(Rotation);
+  if(Segment>=4&&Segment<=124)
+   MakeBox(Ring((A+B)*.5,5670,562),FVector(11,FVector::Dist(L,H)*.54+8,200))->SetRelativeRotation(Rotation);
+  if(Segment%16!=0)
+   MakeBox(Ring((A+B)*.5,4950,563),FVector(11,FVector::Dist(L,H)*.49+7,200))->SetRelativeRotation(Rotation);
+ }
+ for(TActorIterator<AMascotQuest> It(GetWorld());It;++It){Mascot=*It;break;}
+ if(!Mascot)Mascot=GetWorld()->SpawnActor<AMascotQuest>(FVector(14850.,-6562.38,363.),FRotator::ZeroRotator);
+ if(Mascot)for(int32 Part=0;Part<10;++Part)
+ {
+  auto* MascotPart=BuildPiece(FirstNPC,GateStart,450+Part,FVector::ZeroVector);
+ #if WITH_EDITOR
+  if(Part==5)
+   if(auto* Photo=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("EmberData/mascot-face.jpg")))
+   {
+    auto* Portrait=NewObject<UMaterial>(GetTransientPackage(),NAME_None,RF_Transient);
+    Portrait->TwoSided=true;
+    auto* Sample=NewObject<UMaterialExpressionTextureSample>(Portrait);
+    Sample->Texture=Photo;
+    Portrait->GetExpressionCollection().AddExpression(Sample);
+    Portrait->GetEditorOnlyData()->EmissiveColor.Connect(0,Sample);
+    Portrait->PreEditChange(nullptr);Portrait->PostEditChange();
+    MascotPart->SetMaterial(0,Portrait);
+   }
+ #endif
+  Mascot->InstallPart(Part,MascotPart);
  }
  I.SetNum(FirstNPC);
 
@@ -286,12 +352,45 @@ void AEmberPawn::MakePark()
  for(auto& Panel:ServiceDoors)Panel->SetMaterial(0,Lit);
  HomePanel->SetMaterial(0,Lit);AwayPanel->SetMaterial(0,Lit);
  IceDoor->SetMaterial(0,Lit);
- Scanner->SetMaterial(0,Lit);
 #endif
  UE_LOG(LogTemp,Display,TEXT("SKA PARK READY: %d vertices %d colliders"),Num,Count);
 }
+
+bool AEmberPawn::MaskedInput() const
+{
+ return bJournalOpen || (Mascot && Mascot->LocksInput());
+}
+void AEmberPawn::Kick()
+{
+ if(MaskedInput() || KickTime > 0 || !GetCharacterMovement()->IsMovingOnGround() || Vaulting || OnWall || RollTime > 0) return;
+ KickTime=.66f;
+ bKickContact=false;
+ SetActorRotation(FRotator(0,GetControlRotation().Yaw,0));
+ GetCharacterMovement()->StopMovementImmediately();
+}
+void AEmberPawn::QuestJournal()
+{
+ if(Mascot && Mascot->LocksInput())return;
+ bJournalOpen=!bJournalOpen;
+ if(bJournalOpen)GetCharacterMovement()->StopMovementImmediately();
+}
+void AEmberPawn::QuestChoice0(){ChooseQuest(0);}
+void AEmberPawn::QuestChoice1(){ChooseQuest(1);}
+void AEmberPawn::QuestChoice2(){ChooseQuest(2);}
+void AEmberPawn::ChooseQuest(int32 Choice)
+{
+ if(!Mascot || !Mascot->IsDialogue()) return;
+ const bool WasAccepted=Mascot->bAccepted;
+ Mascot->Answer(Choice);
+ if(!WasAccepted && Mascot->bAccepted)
+ {
+  Feedback=FString::Printf(TEXT("НОВОЕ ЗАДАНИЕ!   %s   ·   J — журнал"),*Mascot->QuestTitle.ToString());
+  MessageT=4.2f;
+ }
+}
 void AEmberPawn::Interact()
 {
+ if(MaskedInput()||(Mascot&&Mascot->TryTalk(this)))return;
  FVector Pos=GetActorLocation();
  if(TicketState==2&&Pos.Z<245&&FMath::Abs(FMath::Abs(Pos.Y)-2735)<200&&FMath::Abs(FMath::Abs(Pos.X-14400)-1195)<200){
   int32 Id=(Pos.Y<0?2:0)+((Pos.X>14400)==(Pos.Y>0)?1:0);
@@ -360,11 +459,6 @@ void AEmberPawn::UpdatePark(float Dt)
   float Step=FMath::Sin(WalkTime*(5.2f+.22f*(Id%3))+Id);
   float Swing=(Part==1||Part==4)?Step:Part==0?0.f:-Step;
   Crowd[j]->SetRelativeLocationAndRotation(CrowdRest[j]+FVector(325*FMath::Sin(A),12*FMath::Sin(2*A),3*FMath::Abs(Step)),FRotator(Swing*18,0,0));
- }
- if(Scanner){
-  ScanT=FMath::FInterpConstantTo(ScanT,TicketState==2?1.f:0.f,Dt,1.52f);
-  Scanner->SetRelativeLocation(FVector(0,0,-142*ScanT));
-  TurnBlock->SetCollisionEnabled(ScanT>.92f?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryAndPhysics);
  }
  if(Move->IsFalling())FallHeight=FMath::Max(Here.Z,FallHeight);
  else{
@@ -440,7 +534,7 @@ void AEmberPawn::UpdatePark(float Dt)
  }
 }
 
-void AEmberPawn::Grab(){if(!Vaulting){Grip=true;RequestJump=true;}}
+void AEmberPawn::Grab(){if(!MaskedInput()&&KickTime<=0&&!Vaulting){Grip=true;RequestJump=true;}}
 void AEmberPawn::ReleaseGrip(){Grip=false;StopJumping();}
 
 void AEmberHUD::DrawHUD()
@@ -456,8 +550,34 @@ void AEmberHUD::DrawHUD()
  DrawRect(Gold,.035f*W,.05f*H,5*Scale,41*Scale);
  DrawRect(FLinearColor(.97f,.057f,.032f,1),.035f*W+14*Scale,.05f*H+9*Scale,201*Scale,10*Scale);
  DrawRect(FLinearColor(.025f,.59f,.86f,1),.035f*W+14*Scale,.05f*H+25*Scale,201*Scale*Hero->Energy,7*Scale);
+
+ if(Hero->bJournalOpen || (Hero->Mascot && Hero->Mascot->IsDialogue()))
+ {
+  const float X=W*.12f,Y=H*.65f,Width=W*.76f;
+  DrawRect(Ink,X,Y,Width,H*.28f);
+  DrawRect(Gold,X,Y,4,H*.28f);
+  auto Line=[&](const FString& Text,float Offset,const FLinearColor& Color){
+   DrawText(Text,Color,X+24*Scale,Y+Offset*Scale,nullptr,Scale*1.23f);
+  };
+  if(Hero->bJournalOpen)
+  {
+   Line(TEXT("ЖУРНАЛ ЗАДАНИЙ"),12,Gold);
+   Line(Hero->Mascot && Hero->Mascot->bAccepted?Hero->Mascot->QuestTitle.ToString():TEXT("Активных заданий пока нет"),52,FLinearColor::White);
+   if(Hero->Mascot && Hero->Mascot->bAccepted)Line(Hero->Mascot->Objective.ToString(),82,FLinearColor::White);
+   Line(TEXT("J   Закрыть"),128,FLinearColor::White);
+  }
+  else
+  {
+   Line(TEXT("???"),12,Gold);
+   Line(Hero->Mascot->bAccepted?TEXT("Я буду здесь. Ещё поговорим."):Hero->Mascot->Opening.ToString(),47,FLinearColor::White);
+   for(int32 I=0;I<Hero->Mascot->Answers.Num() && I<3;I++)
+    if(!Hero->Mascot->bAccepted || I==2)
+     Line(FString::Printf(TEXT("%d   %s"),I+1,*Hero->Mascot->Answers[I].ToString()),82+30*I,FLinearColor::White);
+  }
+  return;
+ }
  FVector Pos=Hero->GetActorLocation();
- FString Hint=TEXT("WASD   Ходьба     Shift   Бег     Пробел   Прыжок");
+ FString Hint=TEXT("WASD   Ходьба     Shift   Бег     F   Пинок     J   Журнал");
  if(Hero->MessageT>0)Hint=Hero->Feedback;
  else if(Hero->TicketState==2&&Pos.Z<245&&FMath::Abs(FMath::Abs(Pos.Y)-2735)<200&&FMath::Abs(FMath::Abs(Pos.X-14400)-1195)<200)
   Hint=TEXT("E   Ворота для заливочной машины");
@@ -465,8 +585,6 @@ void AEmberHUD::DrawHUD()
   Hint=Pos.Y>0?TEXT("E   Скамейка хозяев"):TEXT("E   Скамейка гостей");
  else if(Hero->TicketState==2&&FMath::Abs(Pos.X-12989)<235&&FMath::Abs(Pos.Y)<190)
   Hint=Hero->IceOpen?TEXT("E   Закрыть калитку"):TEXT("E   Открыть калитку на лёд");
- else if(Pos.X>8725&&Pos.X<9136&&FMath::Abs(Pos.Y)<665)Hint=Hero->TicketState==0?TEXT("E   Купить билет • 500 ₽"):TEXT("Билет • Сектор 101");
- else if(Pos.X>9240&&Pos.X<9650&&FMath::Abs(Pos.Y)<190&&Hero->TicketState!=2)Hint=TEXT("E   Приложить билет");
  else if(FMath::Abs(Pos.X-8400)<360&&FMath::Abs(Pos.Y)<290)
    Hint=Hero->OpenGate?TEXT("E   Закрыть двери"):TEXT("E   Открыть двери");
  else if(Hero->Vaulting)Hint=TEXT("Паркур");

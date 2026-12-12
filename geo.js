@@ -1,9 +1,104 @@
+function crowdPlan(){
+ const items=[]
+ const add=(zone,lane,count)=>{for(let i=0;i<count;i++)items.push({zone,lane,slot:i,count})}
+ add('plaza',0,4);add('plaza',1,4)
+ add('foyer',0,5);add('foyer',1,4)
+ add('bowl',0,6)
+ for(let lane=0;lane<4;lane++)add('tunnel',lane,1)
+ return items
+}
+
+function rinkRadius(x,z){
+ return Math.hypot(Math.max(0,Math.abs(x)-22),Math.max(0,Math.abs(z-144)-6))-8
+}
+function sectorCoords(s,x,z){
+ const a=Math.sin(s.angle),b=Math.cos(s.angle),zz=z-144,det=b*b+1.22*a*a
+ return [(x*b+1.22*a*zz)/det,(a*x-b*zz)/det]
+}
+function tunnelAt(sectors,x,z,margin=0){
+ for(const s of sectors){
+  const [u,r]=sectorCoords(s,x,z)
+  if(r>=s.mouth-margin&&r<=50.05+margin&&Math.abs(u)<s.half+margin)return {s,u,r}
+ }
+ return null
+}
+function foyerLayout(){
+ return Array.from({length:8},(_,id)=>{
+  let angle=id*Math.PI/4, tangent=[Math.cos(angle),Math.sin(angle)]
+  const point=(u,r,y=3.63)=>[Math.sin(angle)*r*1.22+tangent[0]*u,y,144-Math.cos(angle)*r+tangent[1]*u]
+  let lo=8,hi=49
+  for(let j=0;j<20;j++){
+   const m=(lo+hi)/2,[x,,z]=point(0,m)
+   if(rinkRadius(x,z)<15.37)lo=m
+   else hi=m
+  }
+  const half=id===0?2.54:1.75
+  return {id,number:201+id,angle,point,mouth:hi,half,stewardU:-half+.62}
+ })
+}
+
+function cutTunnelPolygon(points,s,planeIndex=0){
+ const planes=[
+  p=>s.half+.005-sectorCoords(s,p[0],p[2])[0],
+  p=>s.half+.005+sectorCoords(s,p[0],p[2])[0],
+  p=>sectorCoords(s,p[0],p[2])[1]-s.mouth,
+  p=>49.58-sectorCoords(s,p[0],p[2])[1],
+  p=>p[1]-3.635,
+  p=>6.754-p[1]
+ ]
+ const kept=[]
+ for(const evalPlane of planes){
+  let inside=[],outside=[]
+  for(let i=0;i<points.length;i++){
+   let a=points[i],b=points[(i+1)%points.length],da=evalPlane(a),db=evalPlane(b)
+   ;(da>=0?inside:outside).push(a)
+   if((da>=0)!==(db>=0)){
+    let m=da/(da-db),edge=a.map((x,j)=>x+(b[j]-x)*m)
+    inside.push(edge);outside.push(edge)
+   }
+  }
+  if(outside.length>=3)kept.push(outside)
+  if(inside.length<3)break
+  points=inside
+ }
+ return kept
+}
+function peopleChoices(count){
+ const choices=Array.from({length:count},(_,i)=>i<suppliedPeople.length?i:Math.floor(Math.random()*suppliedPeople.length))
+ for(let i=choices.length-1;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1))
+  ;[choices[i],choices[j]]=[choices[j],choices[i]]
+ }
+ return choices
+}
 function district(){
 const {sin,cos,PI,abs,sqrt,hypot}=Math,T=2*PI
 let seed=232,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[Math.floor(rand()*a.length)]
-let v=[],idx=[],bounds=[],mode=0,groups=[];function group(name){groups.push([name,v.length/10,idx.length])};group("Ground")
+let v=[],idx=[],bounds=[],mode=0,groups=[];const population=crowdPlan().length,variants=peopleChoices(population)
+function human(variant,origin,yaw,kind){
+ const mesh=suppliedPeople[variant],first=v.length/10,c=cos(yaw),s=sin(yaw)
+ for(let i=0;i<mesh.parts.length;i+=8){
+  const [x,y,z,nx,ny,nz,u,w]=mesh.parts.slice(i,i+8)
+  const wrap=value=>value<0||value>1?value-Math.floor(value):value
+  v.push(origin[0]+x*c+z*s,origin[1]+y,origin[2]-x*s+z*c,nx*c+nz*s,ny,-nx*s+nz*c,(variant%2+(1+1022*wrap(u))/1024)*.5,(Math.floor(variant/2)+(1+1022*(1-wrap(w)))/1024)*.5,variant,kind)
+ }
+ for(const i of mesh.indices)idx.push(first+i)
+}
+function group(name){groups.push([name,v.length/10,idx.length])};group("Ground")
 let add=(a,b)=>a.map((x,i)=>x+b[i]),sub=(a,b)=>a.map((x,i)=>x-b[i]),mul=(a,b)=>a.map(x=>x*b),cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a],unit=a=>mul(a,1/(hypot(...a)||1))
+let cutSeats=false
 function face(c,...p){
+ if(cutSeats&&p.some(a=>a[1]>3.635&&a[1]<6.755)){
+  const center=mul(p.reduce((a,b)=>add(a,b),[0,0,0]),1/p.length)
+  const hit=tunnelAt(sectors,center[0],center[2],4.6)
+  if(hit){
+   for(const poly of cutTunnelPolygon(p,hit.s))for(let j=1;j+1<poly.length;j++)emitFace(c,poly[0],poly[j],poly[j+1])
+   return
+  }
+ }
+ emitFace(c,...p)
+}
+function emitFace(c,...p){
  let n=unit(cross(sub(p[1],p[0]),sub(p[2],p[0]))),k=v.length/10
  for(let a of p)v.push(...a,...n,(c>>16)/255,(c>>8&255)/255,(c&255)/255,mode)
  idx.push(k,k+1,k+2);if(p.length===4)idx.push(k,k+2,k+3)
@@ -38,7 +133,8 @@ for(let s of [-1,1]){
  box(steel,18*s,0,84,.42,8.6,.42)
  box(0xece9df,10*s,3.6,85,.28,4.92,2.1,1)
  box(glass,9.95*s,3.6,84,16.1,5,.3,1)
- box(0xece9df,10*s,3.6,94,1,5,18,1)
+ // End the entrance returns at the vestibule, before the kiosk canopy and menu.
+ box(0xece9df,10*s,3.6,85.88,1,4.92,1.76,1)
  for(let i=2;i<=18;i+=2)box(silver,s*i,3.6,83.8,.11,5,.18)
  box(orange,s*2.08,3.6,83.63,.18,3.25,.25)
 }
@@ -54,7 +150,11 @@ group("Arena");let facade=v.length;for(let i=0;i<144;i++){
  function strip(c,r,y,R,Y,yy=y,YY=Y){face(c,P(a,r,y),P(b,r,yy),P(b,R,YY),P(a,R,Y))}
  mode=3
  let start=abs(sin((a+b)*.5)*58*1.22)<16&&cos(a)>0?8.52:0
- for(let j=0;j<4;j++){let y=start+(29-start)*j/4,Y=start+(29-start)*(j+1)/4
+ if(!start){
+  strip(0x235276,58,0,58,4.56)
+  strip(0x245478,58,7.23,58,29)
+  mode=42;for(let y of [4.57,7.23])beam(steel,P(a,58,y),P(b,58,y),.16)
+ }else for(let j=0;j<4;j++){let y=start+(29-start)*j/4,Y=start+(29-start)*(j+1)/4
  strip(pick([0x245478,0x235276,0x295a7b,0x2a608a]),58,y,58,Y)
  strip(dark,58.1,y,58.1,y+.14)}
  mode=0;beam(dark,P(a,58.16,start),P(a,58.16,29),.135)
@@ -283,70 +383,14 @@ for(let j=0;j<8;j++){
  for(let s of [-1,1])box(orange,s*2.12,3.63,z,.06,.02,1.94)
 }
 
-// Gate hall. Surface types 7 ice, 8 LED, 9 interior, 10 seats.
 group("TicketHall")
 let red=0xd82331,ink=0x101827,ivory=0xfff1cc,gold=0xffb636,blue=0x1944b3,teal=0x22ffd7
+mode=41
+for(let z=86;z<95;z+=2.6){mode=8;box(white,0,8.23,z,16,.04,.12)}
 mode=9
-box(0xb7bdc2,0,3.54,107,6,.06,14)
-bounds.push([0,0,107,6,3.6,14,1])
-for(let s of [-1,1]){
- box(0xebe8df,s*6.38,3.6,98,6.8,5,.34,1)
- box(0xedece4,s*2.9,3.6,106, .28,3.12,16,1)
- box(0xe9e6df,s*5.45,3.6,95.5,8,4.95,.32,1)
- box(0xf9f4e9,s*9.39,3.6,90,.16,4.8,11.8)
- for(let j=0;j<3;j++){
- let z=86.4+3.45*j
- box(0xcac9c4,s*9.265,3.6,z,.11,3.07,2.77)
- for(let row=0;row<25;row++)box(0xeceae6,s*9.19,3.68+row*.116,z,.076,.105,2.65)
- box(steel,s*9.14,3.61,z,.1,.12,2.71)
- }
- for(let j=0;j<20;j++){
- let a=j*.078,b=a+.078
- let pt=t=>[s*(5+4.12*cos(t)),7.69,90+7*sin(t)]
- beam(0xfaf7ef,pt(a),pt(b),.58,1.52)
- box(white,s*8,7.53,84.6+j*.61,.12,.08,.12)
- }
- for(let i=0;i<4;i++){
- let x=s*(2.08+i*1.23)
- box(0xf87915,x,3.6,90.7,.98,2.52,.68,1)
- box(0x154aba,x,3.62,90.32,.81,2.48,.15)
- box(ink,x,4.65,90.21,.704,1.35,.105)
- mode=8;box(i%2?0x69bbef:0x4995ec,x,4.99,90.147,.592,.922,.025)
- box(white,x,5.75,90.124,.45,.054,.012)
- for(let row=0;row<4;row++)box(0xd0ffff,x,5.17+row*.118,90.12,.42,.045,.02)
- box(0xffac20,x+.087,5.052,90.116,.245,.082,.021)
- mode=9;box(ink,x,4.474,90.145,.25,.071,.15)
- box(0xff810d,x,4.384,90.122,.832,.067,.41)
- box(0x212c39,x+.12,4.712,90.086,.16,.19,.12)
- box(0x87ff9b,x+.12,4.79,90.016,.12,.08,.026)
- box(orange,x,6.065,90.29,.89,.075,.22)
- box(ink,x-.179,4.647,90.092,.27,.25,.115)
- for(let col=0;col<3;col++)for(let row=0;row<4;row++)box(silver,x-.25+.073*col,4.68+.047*row,90.029,.05,.03,.016)
- box(ink,x,4.14,90.205,.56,.117,.102)
- box(white,x,4.18,90.13,.37,.018,.16)
- for(let row=0;row<6;row++)box(0x102e67,x,3.82+row*.037,90.234,.59,.017,.05)
- for(let u of [-.38,.38])box(orange,x+u,4.92,90.14,.026,1.07,.06)
- box(silver,x,3.61,90.212,.93,.125,.11)
- }
- for(let i=0;i<5;i++){
- let x=s*(1.36+i*1.65)
- box(steel,x,3.6,95.5,.51,1.09,1.65,1)
- box(ink,x,4.69,95.5,.54,.11,1.69)
- mode=8;box(i===0?teal:red,x,4.59,94.66,.25,.054,.04)
- box(0x83deff,x,4.81,94.96,.28,.022,.31);mode=9
- }
- box(0x151d27,s*1.4,3.6,95.5,.19,4.6,.18)
- box(0x171f28,s*2.7,3.6,109.9,.24,3.07,.18)
-}
-box(0xeeeae1,0,6.63,105.6,6,.16,16.8)
-box(0x151e2f,0,6.5,95.4,5.2,.98,.3)
-for(let z=99;z<110;z+=2.1){mode=8;box(white,0,6.585,z,4.73,.062,.1);for(let s of [-1,1])box(s===1?red:gold,s*2.725,3.84,z,.042,.08,2)}
-for(let i=0;i<10;i++){mode=9;box(0xf6f1e7,0,8.29,84.6+i*1.41,19,.14,.27);mode=8;box(white,0,8.25,84.6+i*1.41,16,.049,.12)}
-mode=9
-for(let x of [-7,7]){box(ink,x,3.6,87,.67,4.86,.68,1);box(0x778490,x,3.6,87,.75,.32,.75)}
 // Stroke lettering and dragon on the video cube and ice
 const font={S:'60600104061356563403000060',H:'0008 6008 0464',A:'003860 1454',N:'00086068',G:'6868080000606434',I:'0868 3830 0060',D:'00084866624000',R:'00085867655404 2460',O:'101007185867615010',T:'0868 3830',E:'68080060 0454',X:'0860 0068',B:'00085867655404045463516000',K:'0008 680460',C:'68180801005060',L:'080060',P:'00085867655404',U:'080010506168',V:'083068',M:'0008356860','1':'163830 1050','0':'0008686000','2':'086864040060',F:'000868 0454'}
-Object.assign(font,{S:'680804646000',H:'0008 6068 0464',G:'680800606434',O:'101007185867615010',B:'000848676554044463514000',C:'681807011060'})
+Object.assign(font,{'Х':'0860 0068','О':'0008686000','Т':'0868 3830','-':'0464','Д':'00127263681710 0070','Г':'000868','Б':'68080060644404','У':'08683830','Р':'0008686404','Е':'68080060 0464','Н':'0008 6068 0464','А':'003860 1454','П':'00086860','И':'08006860','К':'0008 680460','3':'08085866446462605800','4':'065260 6068','5':'68080454646000','6':'680800606404','7':'086820','8':'18586764540110405464625110','9':'6468080464646060','<':'583450','>':'183410',J:'6818004060',S:'680804646000',H:'0008 6068 0464',G:'680800606434',O:'101007185867615010',B:'000848676554044463514000',C:'681807011060'})
 function word(str,x,y,z,h,c){
  let off=-(str.length-1)*.52*h
  for(let char of str){
@@ -364,10 +408,232 @@ function crest(cx,y,z,r,flat){
  }
  mode=prevMode
 }
-mode=8;word("SHANGHAI DRAGONS",0,6.99,95.212,.288,white)
-for(let s of [-1,1]){box(ink,4*s,6.51,90.5,5.31,.81,.19);word("TICKETS",s*4,6.93,90.37,.48,white)}
-// Passage walls and ticket barrier. No bypass beside the cabinets
-bounds.push([-5.4,3.6,95.5,8.4,4.8,.4,1],[5.4,3.6,95.5,8.4,4.8,.4,1])
+group("Foyer")
+const sectors=foyerLayout()
+for(let i=0;i<256;i++){
+ const a=T*(i-.5)/256,b=a+T/256,m=(a+b)/2
+ const opening=sectors.some(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle)))<.038)
+ const entrance=abs(Math.atan2(sin(m),cos(m)))<.143
+ const surface=(c,r,h,R,H)=>face(c,P(a,r,h),P(b,r,h),P(b,R,H),P(a,R,H))
+ mode=40;surface(0xd0cdc6,49.5,3.63,56.7,3.63)
+ mode=41;surface(0xf1eee6,49.5,7.67,56.7,7.67)
+ if(!opening){
+  surface(0xf1eee8,49.5,3.63,49.5,7.67)
+  mode=42;surface(0x807d75,49.49,3.64,49.49,3.76)
+ }
+ if(!entrance){
+  mode=41;surface(0xf5f2ea,56.7,3.63,56.7,4.52);surface(0xf5f2ea,56.7,7.28,56.7,7.67)
+  mode=42
+  for(const height of [4.54,7.24])beam(0x6d7f89,P(a,56.67,height),P(b,56.67,height),.09)
+  if(i%2===0)beam(0x536571,P(a,56.67,4.56),P(a,56.67,7.24),.12)
+  mode=45;surface(0xb7d2dc,56.71,4.56,56.71,7.23)
+ }
+ mode=41;surface(0xfffaf0,49.46,7.25,49.46,7.67)
+ if(i%2===0){mode=8;beam(0xfff8ea,P(m,50.7,7.61),P(m,55.6,7.61),.065)}
+}
+const counterFood=Object.fromEntries(['hotdog','burger','drink'].map(kind=>[kind,makeFood(kind)]))
+function placeFood(kind,origin,angle){
+ const {vertices,faces}=counterFood[kind],first=v.length/10,c=cos(angle),s=sin(angle)
+ const rotate=([x,y,z])=>[c*x-s*z,y,s*x+c*z]
+ for(const a of vertices)v.push(...add(origin,rotate(a.p)),...rotate(a.n),...a.rgb,a.material)
+ for(const [a,b,c] of faces)idx.push(first+a,first+b,first+c)
+}
+for(const s of sectors){
+ const {point:p}=s
+ const tangent=[cos(s.angle),0,sin(s.angle)],radial=[1.22*sin(s.angle),0,-cos(s.angle)]
+ const solid=(c,u,r,y,w,h,d)=>cube(c,p(u,r,y+h/2),mul(tangent,w),[0,h,0],mul(radial,d))
+ const sign=(id,u,r,y,w,h,flip=1)=>{
+  const priorMode=mode,start=v.length
+  mode=48
+  face(white,p(u-flip*w/2,r,y+h/2),p(u+flip*w/2,r,y+h/2),p(u+flip*w/2,r,y-h/2),p(u-flip*w/2,r,y-h/2))
+  for(let i=0;i<4;i++){
+   v[start+i*10+6]=((id%4)*512+(i===0||i===3?1:511))/2048
+   v[start+i*10+7]=(Math.floor(id/4)*112+(i<2?1:111))/1024
+  }
+  mode=priorMode
+ }
+ const tunnelLength=49.75-s.mouth,tunnelCenter=(49.75+s.mouth)/2
+ mode=40;solid(0xc9c6be,0,tunnelCenter,3.55,s.half*2,.081,tunnelLength)
+ mode=41
+ for(const u of [-s.half,s.half])solid(0xf4f0e7,u,tunnelCenter,3.63,.19,3.14,tunnelLength)
+ solid(0xf4f0e7,0,tunnelCenter,6.71,s.half*2+.24,.15,tunnelLength)
+ solid(0xf4f0e7,0,49.49,6.66,5.5,1.04,.24)
+ for(const u of [-s.half,s.half]){
+  mode=42;solid(0x88847b,u,tunnelCenter,3.64,.045,.12,tunnelLength)
+  solid(0x344c61,u,s.mouth,3.63,.21,3.15,.22)
+  mode=41;solid(0xeeeae2,u,49.53,3.63,.5,3.15,.42)
+  mode=42;solid(0x35485d,u,44.22,3.63,.18,2.52,.23)
+ }
+ mode=42;solid(0x35485d,0,44.22,6.12,s.half*2,.16,.23)
+ solid(0x344c61,0,s.mouth,6.63,s.half*2+.20,.17,.22)
+ sign(s.id,0,49.65,7.10,2.52,.47)
+ sign(8+s.id,-1.89,49.65,7.11,1.08,.33)
+ sign(16+s.id,1.89,49.65,7.11,1.08,.33)
+ sign(24+s.id,0,s.mouth-.13,6.70,2.05,.23,-1)
+ for(let r=s.mouth+.75;r<49;r+=2.35){mode=8;solid(0xfffaeb,0,r,6.674,s.half*1.52,.04,.075)}
+ for(const side of [-1,1]){
+  const pivot=side*(s.half-.14),w=s.half-.161,center=pivot-side*w/2
+  mode=(side<0?60:68)+s.id
+  solid(0x263e53,center,44.22,3.64,w,2.47,.12)
+  solid(0x48677f,center,44.16,4.23,w-.18,1.68,.04)
+  solid(0xabb7bb,side*.18,44.32,4.63,.18,.07,.07)
+  solid(0x9caab1,side*.18,44.12,4.63,.18,.07,.07)
+ }
+ for(const u of [3.51,4.65]){
+  mode=42;solid(0xe87316,u,50.12,3.63,.9,2.13,.53)
+  solid(0x173b78,u,50.42,3.68,.78,2.02,.1)
+  solid(0x151f2c,u,50.49,4.63,.65,.95,.07)
+  mode=8;solid(0x367aba,u,50.533,4.74,.51,.7,.018)
+  for(let j=0;j<4;j++)solid(j===3?0xffac20:0x9edbff,u,50.547,5.31-j*.126,.34,.036,.014)
+  mode=42;solid(0x101a22,u,50.51,4.36,.41,.097,.083)
+  solid(0xadb9c4,u+.24,50.53,4.58,.12,.17,.1)
+ }
+ mode=42
+ solid(0x7d8b94,1.33,48.16,3.63,.33,1.01,1.1)
+ for(const side of [-1,1]){
+  const w=s.half-1.13
+  solid(0x445667,side*(1.13+w/2),48.17,3.63,w,.94,.18)
+ }
+ mode=8;solid(0x72e29b,1.33,48.74,4.38,.2,.08,.019)
+ mode=50+s.id;solid(0x557c8a,0,48.14,3.79,2.25,.73,.11)
+ const u=s.stewardU,r=46.62
+ mode=44
+ for(const side of [-.114,.114]){
+  solid(0x252c39,u+side,r,3.69,.184,.77,.23)
+  solid(0x1d2129,u+side,r+.05,3.63,.19,.15,.33)
+  solid(0xdde1e0,u+side*2.35,r,4.42,.155,.53,.2)
+ }
+ solid(0x8db236,u,r,4.42,.426,.54,.24)
+ solid(0xced0c1,u,r+.015,4.47,.429,.1,.25)
+ const [x,y,z]=p(u,r,5.1)
+ ball(0xc39575,x,y,z,.139,.169,.13,10,7)
+ ball(0x46382e,x,y+.095,z-.034,.143,.098,.132,10,6)
+ for(const side of [-1,1]){
+  ball(0xe9ddd1,...p(u+side*.046,r+.124,5.127),.024,.012,.020,10,6)
+  ball(0x343936,...p(u+side*.047,r+.143,5.125),.012,.011,.009,9,6)
+  ball(0x46382e,...p(u+side*.047,r+.121,5.156),.028,.008,.015,8,5)
+ }
+ ball(0xc39575,...p(u,r+.141,5.100),.023,.024,.026,10,7)
+ ball(0x74483e,...p(u,r+.123,5.055),.030,.008,.013,10,6)
+ if(s.id%2===0){
+  const center=-9.6
+  const rear=56.21
+  const rim=u=>53.80+.42*((u-center)/2.73)**2
+  // Bow-front oak counter, a stone worktop and a recessed service counter.
+  for(let i=0;i<32;i++){
+   const u=center-2.73+i*5.46/32,v=center-2.73+(i+1)*5.46/32
+   const a=rim(u),b=rim(v),r=(a+b)*.5
+   mode=90
+   face(i%3===0?0xab6f37:0xb78043,p(u,a,3.682),p(v,b,3.682),p(v,b,4.62),p(u,a,4.62))
+   mode=42
+   face(0x263542,p(u,a-.028,3.626),p(v,b-.028,3.626),p(v,b-.028,3.711),p(u,a-.028,3.711))
+   mode=47
+   face(0x314757,p(u,a-.064,4.603),p(v,b-.064,4.603),p(v,b-.064,4.747),p(u,a-.064,4.747))
+   face(0x425d6b,p(u,a-.064,4.747),p(v,b-.064,4.747),p(v,54.64,4.747),p(u,54.64,4.747))
+   if(i%4===0&&abs((u+v)/2-center)>1.05){
+    mode=42;solid(0x283641,u,a+.045,4.74,.033,.43,.045)
+   }
+   if(abs((u+v)/2-center)>1.05){
+    mode=91
+    face(0xd0e7e8,p(u,a+.045,4.747),p(v,b+.045,4.747),p(v,b+.045,5.16),p(u,a+.045,5.16))
+    mode=42
+    beam(0x7d8e96,p(u,a+.045,5.16),p(v,b+.045,5.16),.017)
+   }
+  }
+  for(const u of [center-2.73,center+2.73]){
+   mode=90;face(0xa47743,p(u,rim(u),3.64),p(u,54.66,3.64),p(u,54.66,4.74),p(u,rim(u),4.74))
+   const side=Math.sign(u-center)
+   mode=90;solid(0xb2793d,u-side*.13,54.94,3.63,.69,.85,.82)
+   mode=47;solid(0x263d4c,u-side*.13,54.94,4.48,.73,.079,.88)
+   mode=42;solid(0x343b3c,u-side*.13,54.94,4.561,.38,.016,.25)
+  }
+  // Pale rear wall, warm timber fascia and a curved canopy with a red edge.
+  mode=41;solid(0xd7cbb4,center,rear,3.63,5.50,2.44,.14)
+  mode=90;solid(0x966331,center,56.09,5.97,5.50,.88,.18)
+  const roof=r=>6.77+.53*Math.exp(-((r-54.13)**2)/.52)
+  for(let j=0;j<20;j++){
+   const a=53.92+j*2.52/20,b=53.92+(j+1)*2.52/20,y=roof(a),Y=roof(b)
+   mode=42;face(0x25282c,p(center-2.89,a,y+.085),p(center+2.89,a,y+.085),p(center+2.89,b,Y+.085),p(center-2.89,b,Y+.085))
+   face(0xbbb8ae,p(center-2.89,a,y),p(center+2.89,a,y),p(center+2.89,b,Y),p(center-2.89,b,Y))
+   for(const u of [center-2.89,center+2.89]){
+    mode=42;beam(0xa4a8aa,p(u,a,y+.034),p(u,b,Y+.034),.079,.092)
+    mode=8;beam(0xd83c32,p(u,a,y+.084),p(u,b,Y+.084),.026)
+   }
+  }
+  mode=42;beam(0xa4a8aa,p(center-2.89,53.92,roof(53.92)+.034),p(center+2.89,53.92,roof(53.92)+.034),.087)
+  mode=8;beam(0xe64937,p(center-2.89,53.907,roof(53.92)+.083),p(center+2.89,53.907,roof(53.92)+.083),.026)
+  for(const x of [center-2.65,center+2.65]){
+   mode=42;beam(0x9ca5a5,p(x,54.90,4.57),p(x,54.15,7.23),.112)
+   beam(0x909a9b,p(x,55.91,5.78),p(x,54.3,6.99),.057)
+  }
+  for(const u of [center-1.68,center,center+1.68]){
+   mode=42;solid(0x59676d,u,54.17,7.11,.162,.083,.167)
+   mode=8;solid(0xffebcc,u,54.17,7.09,.115,.028,.115)
+  }
+  // Three illuminated menu panels use the supplied product photos.
+  for(let j=0;j<3;j++){
+   const u=center+1.71-j*1.71
+   mode=42;solid(0x18202b,u,55.48,5.78,1.63,.955,.10)
+   const start=v.length
+   mode=89
+   face(white,p(u+.776,55.421,6.69),p(u-.776,55.421,6.69),p(u-.776,55.421,5.826),p(u+.776,55.421,5.826))
+   for(let q=0;q<4;q++){
+    v[start+q*10+6]=(j*512+(q===0||q===3?1:511))/1536
+    v[start+q*10+7]=(q<2?1:299)/300
+   }
+  }
+  // Stainless grill, backsplash and beverage dispenser.
+  for(const j of [0,1]){
+   const u=center+1.02+j*.78
+   mode=42;solid(0x929a9c,u,55.77,3.70,.74,1.02,.68)
+   solid(0xabb1b0,u,55.97,4.73,.74,.46,.075)
+   solid(0x293340,u,55.69,4.723,.69,.054,.55)
+   for(let k=0;k<8;k++)solid(0x636e6e,u-.295+k*.082,55.68,4.779,.016,.021,.49)
+   for(let k=0;k<3;k++)ball(0x344452,...p(u-.22+k*.22,55.41,4.55),.038,.036,.025,9,6)
+  }
+  mode=42;solid(0x3e454b,center-1.85,55.66,4.38,.73,1.17,.71)
+  solid(0x9faeb1,center-1.85,55.27,4.40,.73,.12,.43)
+  mode=8;solid(0xbd3632,center-1.85,55.269,5.29,.70,.223,.071)
+  for(let j=0;j<4;j++){
+   const u=center-2.11+j*.173
+   mode=42;solid(0x222a30,u,55.251,5.055,.052,.17,.09)
+   mode=8;solid([0xe9754d,0xc3b89e,0x537a9d,0xb45939][j],u,55.246,5.167,.106,.078,.016)
+  }
+  const sellerU=-9.65,sellerR=55.16
+  mode=44;solid(0x253047,sellerU,sellerR,4.52,.43,.647,.26)
+  solid(0x854039,sellerU,sellerR-.126,4.57,.31,.405,.045)
+  for(const side of [-1,1]){
+   const [xx,yy,zz]=p(sellerU+side*.255,sellerR-.16,4.85)
+   ball(0xc49373,xx,yy,zz,.094,.13,.113,10,6)
+  }
+  const [ax,ay,az]=p(sellerU,sellerR,5.32)
+  ball(0xc49373,ax,ay,az,.128,.16,.127,12,8)
+  const feature=(color,du,depth,dy,w,h,d)=>ball(color,...p(sellerU+du,sellerR-depth,ay+dy),w,h,d,12,7)
+  for(const side of [-1,1]){
+   feature(0xc49373,side*.124,.01,.004,.025,.048,.036)
+   feature(0xf6efde,side*.046,.112,.025,.027,.014,.026)
+   feature(0x2d3940,side*.047,.133,.024,.012,.013,.012)
+   feature(0x492f29,side*.046,.111,.060,.035,.008,.024)
+  }
+  feature(0xd0a080,0,.129,-.013,.028,.034,.033)
+  feature(0x7d463e,0,.117,-.061,.042,.011,.027)
+  ball(0x253047,ax,ay+.109,az,.145,.057,.142,12,6)
+  solid(0x253047,sellerU,sellerR-.117,5.421,.24,.029,.16)
+  mode=42;solid(0x262732,-9.1,54.26,4.79,.16,.29,.145)
+  solid(0x141d2a,-9.1,54.26,5.01,.57,.28,.13)
+  mode=8;solid(0x366260,-9.1,54.18,5.04,.47,.21,.012)
+  mode=42;solid(0xc6cab9,-10.54,54.26,4.81,.4,.046,.34)
+  for(let j=0;j<9;j++)solid(0xe1dfd3,-10.54,54.26,4.857+j*.014,.35,.013,.29)
+  for(let j=0;j<3;j++){
+   const u=-10.26+j*.4
+   mode=42;solid(0x272d34,u,53.97,4.79,.325,.013,.28)
+   mode=41;solid(0xd7cfba,u,53.97,4.803,.308,.002,.259)
+   placeFood(['hotdog','burger','drink'][j],p(u,54.03,4.77),s.angle+[.34,-.16,.60][j])
+  }
+ }
+
+}
+mode=9
 group("Ice")
 mode=7
 for(let i=0;i<160;i++)face(0xe4f0ff,[0,.045,144],oval(i,0,.045),oval(i+1,0,.045))
@@ -780,6 +1046,7 @@ function seat(p,dx,dz,col){
 
 }
 for(let upper of [false,true]){
+ cutSeats=upper
  for(let j=0;j<(upper?19:15);j++){
  let d=upper?16+j*.59:2.4+j*9.2/15,h=upper?3.6+(j+1)*.29:.12+j*.232,D=d+(upper?.59:9.2/15)
  mode=9;band(d,j?h-(upper?.29:.232):upper?3.6:.05,d,h,0x333949,upper);band(d,h,D,h,0x555f70,upper)
@@ -799,6 +1066,7 @@ for(let upper of [false,true]){
  }
  }
 }
+cutSeats=false
 mode=9
 band(11.6,3.6,16,3.6,0x505664)
 band(27.21,9.11,32.7,9.11,0x424e62)
@@ -927,23 +1195,102 @@ for(let x of [-18,0,18]){
 }
 mode=0
 
-// Small groups in the pedestrian zone
-group("Crowd");let citizen=0;for(let [x,z,r] of [[-2.8,-1,1],[-3.78,-.32,.93],[3.1,8,.99],[-4.8,28,1],[4.4,27,.88],[4.7,30,.97],[9,53,1.03],[-7,55,.93],[-7.9,54,.98],[3,63,1],[15,63,1.09],[-13,63,1.01]]){
- let code=100+citizen++*10;mode=code
- const shirt=pick([0x577a8f,0xe6d7bd,0x844c37,0x638d85,0xb5b9c9]),coat=pick([0x26374d,0x283241,0x3f4350]),skin=0xc5845e
- let y=h=>h*r
- ball(shirt,x,y(1.195),z,.227,y(.385),.165,9,6)
- ball(skin,x,y(1.65),z,.132,.179,.137,8,6)
- ball(0x48342a,x,y(1.71),z-.028,.146,.146,.142,8,5)
- for(let s of [-1,1]){
- mode=code+(s>0?1:2);let a=x+s*.103
- beam(coat,[a,y(.988),z],[a,y(.51),z+s*.1],.17)
- beam(coat,[a,y(.53),z+s*.1],[a,y(.097),z+s*.135],.132)
- ball(white,a,.063,z+.056+s*.135,.077,.064,.148)
- mode=code+(s>0?3:4);beam(shirt,[x+s*.175,y(1.41),z],[x+s*.267,y(1.12),z-.08*s],.105)
- beam(skin,[x+s*.267,y(1.13),z-.08*s],[x+s*.256,y(.871),z-.155*s],.076)
- }
+// Each moving visitor is modeled in its own local space. The shader receives
+// the same position, direction and stride used by gameplay collision.
+
+group("MascotMesh")
+const fur=0x252229,further=0x15141a,muzzle=0xb46a32,suit=0xe97a1d,lapel=0x24355b
+mode=450
+ball(suit,0,1.005,0,.443,.557,.283,22,14)
+ball(suit,0,.692,.022,.47,.273,.285,20,10)
+ball(lapel,0,.797,.01,.459,.067,.292,20,7)
+beam(lapel,[-.27,1.467,.121],[.16,.83,.297],.131,.068)
+beam(lapel,[.27,1.429,.119],[-.086,.81,.294],.128,.074)
+ball(lapel,0,.777,.301,.123,.065,.060,12,8)
+beam(lapel,[-.02,.771,.315],[-.134,.533,.28],.101,.061)
+beam(lapel,[.093,.762,.319],[.21,.56,.27],.086,.061)
+for(const side of [-1,1]){
+ ball(fur,side*.232,.293,-.008,.204,.31,.187,16,11)
+ ball(further,side*.23,.104,.065,.211,.106,.227,18,8)
+ for(let j=0;j<3;j++)ball(0x716761,side*.232+(j-1)*.067,.113,.269,.024,.044,.038,9,6)
 }
+for(let j=0;j<4;j++)beam(0xefa146,[-.33+j*.14,1.165,.201],[-.25+j*.13,.972,.269],.017)
+let emblemBegin=v.length
+crest(.22,1.068,.276,.115,false)
+for(let j=emblemBegin;j<v.length;j+=10){v[j+6]=.12;v[j+7]=.23;v[j+8]=.39;v[j+9]=450}
+mode=451
+ball(fur,0,1.87,.016,.454,.373,.343,26,17)
+for(const side of [-1,1]){
+ ball(fur,side*.31,2.142,.006,.153,.151,.117,18,12)
+ ball(further,side*.318,2.156,.082,.107,.099,.063,14,9)
+}
+ball(further,0,1.974,.235,.427,.166,.167,20,12)
+for(const side of [-1,1]){
+ ball(0xf5ebdf,side*.156,1.964,.360,.113,.076,.059,16,10)
+ ball(0x5ca878,side*.137,1.96,.406,.047,.051,.023,14,10)
+ ball(0x151b1b,side*.135,1.956,.424,.023,.034,.011,12,8)
+ ball(white,side*.137-.010,1.975,.433,.012,.014,.006,10,7)
+ beam(further,[side*.056,1.995,.423],[side*.272,2.056,.365],.061,.049)
+}
+ball(muzzle,0,1.78,.309,.293,.177,.167,22,14)
+ball(0x502718,0,1.716,.407,.196,.065,.051,17,8)
+ball(muzzle,0,1.732,.424,.181,.052,.044,16,8)
+ball(0x2d2726,.009,1.811,.46,.111,.072,.077,17,11)
+ball(0xa1866c,.016,1.838,.499,.055,.011,.029,12,6)
+for(const [x,y,z,dx,dy] of [[-.31,1.986,-.146,-.40,.085],[-.338,1.963,-.158,-.43,-.045]]){
+ beam(further,[x,y,z],[x+dx,y+dy,z-.085],.076,.039)
+}
+
+for(const side of [-1,1]){
+ // Segment meshes point along local +Y. Their ends overlap at the joints.
+ mode=side<0?452:453
+ ball(suit,0,.08,0,.17,.177,.167,20,12)
+ ball(suit,0,.233,.001,.155,.238,.149,20,12)
+ ball(0xc45616,0,.356,-.019,.133,.105,.126,17,10)
+ mode=side<0?456:457
+ ball(suit,0,.153,0,.145,.176,.136,21,13)
+ ball(suit,0,.273,0,.144,.139,.135,20,12)
+ ball(lapel,0,.372,0,.142,.054,.128,19,10)
+ mode=side<0?458:459
+ ball(fur,0,.021,0,.108,.104,.089,18,11)
+ for(let j=0;j<3;j++){
+  const finger=(j-1)*.056
+  ball(further,finger,.091,.028,.031,.072,.036,10,7)
+  ball(0x80716c,finger,.132,.052,.022,.035,.025,9,7)
+ }
+ ball(fur,side*.080,.065,.037,.039,.065,.045,12,8)
+}
+mode=454
+ball(0xc69a77,0,1.56,0,.088,.132,.093,16,11)
+ball(0xcba080,0,1.766,.004,.137,.201,.137,24,16)
+ball(0x392920,0,1.843,-.048,.144,.118,.123,20,12)
+ball(0xbe2c26,0,1.918,-.027,.158,.092,.146,23,12)
+// Photograph-projected front surface. Landmarks keep the cap, hairline,
+// eyelids, nose, mouth and jaw at the proportions in the supplied portrait.
+mode=455
+const faceContour=[
+ [60,616,690],[67,578,735],[79,548,764],[99,521,792],[130,511,805],[163,507,820],
+ [189,490,832],[211,477,843],[238,482,844],[264,480,843],[290,470,838],[312,462,840],
+ [338,456,844],[363,457,847],[389,471,842],[410,499,828],[434,508,807],
+ [459,513,795],[481,521,783],[502,539,768],[521,558,745],[535,589,719],[542,614,688]
+]
+const faceBase=v.length/10,faceCols=28
+for(const [py,l,r] of faceContour)for(let j=0;j<=faceCols;j++){
+ const u=j/faceCols,px=l+(r-l)*u,x=(px-651)*.00096,y=1.558+(542-py)*.00093
+ const fall=Math.sqrt(Math.max(0,1-(2*u-1)**2))
+ const relief=.026*Math.exp(-((px-659)**2/760+(py-353)**2/1250))
+ const cap=py<242?.044*Math.exp(-((py-218)**2)/2112):0
+ const z=.059+.109*fall+relief+cap
+ const n=unit([(u-.5)*.64,.04,1])
+ v.push(x,y,z,...n,px/1216,py/1234,1,455)
+}
+for(let j=0;j+1<faceContour.length;j++)for(let i=0;i<faceCols;i++){
+ const a=faceBase+j*(faceCols+1)+i,b=a+1,c=a+faceCols+1,d=c+1
+ idx.push(a,c,b,b,c,d)
+}
+mode=9
+group("Crowd")
+for(let id=0;id<population;id++)human(variants[id],[0,0,0],0,100+id*10)
 let doorStart=idx.length
 for(let s of [-1,1]){
  group(s>0?'HomeDoor':'AwayDoor')
@@ -1015,11 +1362,6 @@ for(let s of [-1,1]){
  for(let j=0;j<3;j++)beam(teal,[j*.23-.33,.48,129.89+s*.078],[j*.23-.17,.75,129.89+s*.078],.052)
 }
 box(silver,0,2.4,129.89,1.96,.045,.04)
-group("Scanner")
-mode=6
-box(0x137a89,0,3.77,95.5,2.27,.99,.1)
-box(0xffaf39,0,4.76,95.5,2.28,.074,.12)
-box(white,0,4.23,95.434,2.22,.046,.026)
 for(let s of [-1,1]){
  group(s===1?"Door_R":"Door_L");mode=s*5
  box(0x346481,s,3.6,84,2,3.1,.19)
