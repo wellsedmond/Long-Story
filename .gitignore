@@ -1,0 +1,13 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.vs/
+*.sln
+node_modules/
+__pycache__/
+.venv/
+groups.json
+*.log
+Models/
+EmberDemo/Content/EmberData/*.bin
