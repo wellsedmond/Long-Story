@@ -283,6 +283,27 @@ def pose(mode,t):
   shoulder=(38 if run else 23)*u+(19 if run else 6)
   elbow=-58-12*u if run else -21-9*u
   ankle=-hip-knee+lift*16
+  if run:
+   # Drive the knee forward, fold the trailing leg and pump the arms.
+   knee=21+87*max(0,s*np.cos(a+.48))**1.45
+   hip=-46*u-.51*knee-6
+   ankle=-hip-knee+24*lift+13*max(0,-u)
+   shoulder=40+51*u;elbow=-86-12*u
+   q('spine_01',17,12*np.sin(a));q('head',-11,-9*np.sin(a))
+   dy=-.035-.044*np.cos(2*a)
+  if mode in ('Ascent','Descent'):
+   up=mode=='Ascent'
+   stance=((t+(0 if s==1 else .5)+.5)%1-.5)*2
+   swing=max(0,(abs(stance)-.5)*2)
+   forward=-.375*np.clip(stance,-.5,.5)*(1-swing*swing)
+   down=.575-.087-.014*np.cos(2*a)-(.41 if up else -.41)*forward-.135*swing*swing
+   reach=np.clip(np.hypot(down,forward),.13,.575)
+   knee=np.degrees(np.arccos((reach**2-.28**2-.296**2)/(2*.28*.296)))
+   hip=-np.degrees(np.arctan2(forward,down))-knee*.515
+   ankle=-hip-knee+12*swing
+   shoulder=15+forward*95;elbow=-37-28*forward
+   q('spine_01',13 if up else 3,5*np.sin(a));q('head',3 if up else 9,-4*np.sin(a))
+   dy=-.087-.014*np.cos(2*a)
   if idle:hip=knee=ankle=0;shoulder=3+s*np.sin(a);elbow=-7
   if jump:
    w=np.sin(pi*t)**2;hip=(-44+16*s)*w;knee=(64+16*s)*w;ankle=12*w;shoulder=4+(14+27*s)*w;elbow=-9-40*w
@@ -328,7 +349,7 @@ def animate(mode,t,raw=False):
  M=(D[J[:,:2]]*W[:,:2,None,None]).sum(1)
  return (M[:,:3,:3]@V[:,:,None]).squeeze()+M[:,:3,3],(M[:,:3,:3]@N[:,:,None]).squeeze()
 clips=[]
-for name,frames in [('Idle',72),('Walk',30),('Run',20),('Jump',24),('Climb',32),('Vault',22),('Roll',27)]:
+for name,frames in [('Idle',72),('Walk',30),('Run',20),('Jump',24),('Climb',32),('Vault',22),('Roll',27),('Ascent',24),('Descent',24)]:
  times=np.arange(frames+1)/30
  poses=[pose(name,t/frames) for t in range(frames+1)]
  if name=='Roll':
@@ -366,12 +387,12 @@ with path.open('wb') as stream:
  for p,n,c,j,w in zip(V@R.T*100,N@R.T,np.rint(C*255).astype(int),J,W):
   stream.write(struct.pack('<6f4BHHf',*p,*n,*c,255,*j[:2],w[1]))
  stream.write(I.astype('<i4').tobytes())
- for mode,k in [('Idle',72),('Walk',30),('Run',20),('Jump',24),('Climb',32),('Vault',22),('Roll',27)]:
+ for mode,k in [('Idle',72),('Walk',30),('Run',20),('Jump',24),('Climb',32),('Vault',22),('Roll',27),('Ascent',24),('Descent',24)]:
   for i in range(k+1):
    D=animate(mode,i/k,True)
    if mode=="Roll":D[:,1,3]-=animate(mode,i/k)[0][:,1].min()
    A=S@D@np.linalg.inv(S)
    stream.write(A[:,:3].astype('<f4').tobytes())
-assert path.stat().st_size==8+52540*36+265269*4+234*23*48
+assert path.stat().st_size==8+52540*36+265269*4+284*23*48
 print(path.stat().st_size)
 

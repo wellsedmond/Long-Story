@@ -23,6 +23,9 @@
 #include "Serialization/MemoryReader.h"
 #include "Modules/ModuleManager.h"
 #if WITH_EDITOR
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionVertexColor.h"
 #endif
@@ -50,7 +53,7 @@ AEmberPawn::AEmberPawn()
  Move->RotationRate=FRotator(0,580,0);
  Move->JumpZVelocity=462;
  Move->AirControl=.4f;
- Move->MaxWalkSpeed=268;
+ Move->MaxWalkSpeed=428.8f;
  Move->BrakingDecelerationWalking=1700;
  Body=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("EmberBody"));
  Body->SetupAttachment(GetRootComponent());
@@ -59,6 +62,9 @@ AEmberPawn::AEmberPawn()
  auto* Arm=CreateDefaultSubobject<USpringArmComponent>(TEXT("Boom"));
  Arm->SetupAttachment(GetRootComponent());
  Arm->TargetArmLength=335;
+ Arm->bEnableCameraLag=true;
+ Arm->CameraLagSpeed=14.f;
+ Arm->CameraLagMaxDistance=32.f;
  Arm->TargetOffset=FVector(0,0,65);
  Arm->bUsePawnControlRotation=true;
  auto* Cam=CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
@@ -92,7 +98,7 @@ void AEmberPawn::BeginPlay()
  FMemoryReader R(Bytes);
  int32 Count,IndexCount;
  R<<Count<<IndexCount;
- if(Count!=52540 || IndexCount!=265269 || Bytes.Num()!=8+Count*36+IndexCount*4+234*23*48)return;
+ if(Count!=52540 || IndexCount!=265269 || Bytes.Num()!=8+Count*36+IndexCount*4+284*23*48)return;
  Base.SetNum(Count);Normal.SetNum(Count);Points.SetNum(Count);Normals.SetNum(Count);Colors.SetNum(Count);Weights.SetNum(Count);Indices.SetNum(IndexCount);
  for(int32 i=0;i<Count;i++){
   float X,Y,Z,A,B,C;
@@ -106,7 +112,7 @@ void AEmberPawn::BeginPlay()
  }
  R.Serialize(Indices.GetData(),IndexCount*4);
  for(int32 Id:Indices)if(Id<0||Id>=Count)return;
- Frames.SetNum(234*23*12);
+ Frames.SetNum(284*23*12);
  R.Serialize(Frames.GetData(),Frames.Num()*4);
  if(R.IsError()){Frames.Empty();return;}
  Body->CreateMeshSection(0,Base,Indices,Normal,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
@@ -132,11 +138,22 @@ void AEmberPawn::Tick(float Dt)
  if(Frames.IsEmpty())return;
  if(GetActorLocation().Z<-500){SetActorLocation(FVector(0,0,100));GetCharacterMovement()->StopMovementImmediately();}
  const float Speed=GetVelocity().Size2D();
- const int State=RollTime>0?6:Vaulting?5:OnWall?4:GetCharacterMovement()->IsFalling()?3:(Speed<5?0:(Speed<305?1:2));
+ const FVector At=GetActorLocation();
+ const FVector2D Out(At.X-14400.-FMath::Clamp(At.X-14400.,-600.,600.),At.Y-FMath::Clamp(double(At.Y),-2200.,2200.));
+ const double D=Out.Size()-800.;
+ const double Radial=FVector2D::DotProduct(Out.GetSafeNormal(),FVector2D(GetVelocity().X,GetVelocity().Y));
+ const bool Tier=FMath::Abs(Radial)>30&&((D>240&&D<1160)||(D>1600&&D<2720))&&FMath::Abs(At.Z-90.-(D<1400?5.+(D-240)*.386:360.+(D-1600)*.492))<85;
+ const bool Steps=Tier||FMath::Abs(GetVelocity().X)>30&&
+ ((At.X>6950&&At.X<7980&&FMath::Abs(At.Y)<1750)||
+ (At.X>11840&&At.X<12760&&FMath::Abs(At.Y)<200)||
+ (At.X>10280&&At.X<11400&&FMath::Abs(FMath::Abs(At.Y)-650)<180));
+ const bool GoingUp=Tier?Radial>0:(At.X<8200)==(GetVelocity().X>0);
+ const int State=RollTime>0?6:Vaulting?5:OnWall?4:GetCharacterMovement()->IsFalling()?3:(Speed<5?0:(Steps?(GoingUp?7:8):(Speed<490?1:2)));
  if(State!=Prev){if(State==3 || Prev==3 || State==0)Phase=0;Prev=State;}
- const int Start[]={0,73,104,125,150,183,206};
- const int Length[]={72,30,20,24,32,22,27};
+ const int Start[]={0,73,104,125,150,183,206,234,259};
+ const int Length[]={72,30,20,24,32,22,27,24,24};
  float Rate=OnWall?((FMath::Abs(UpInput)+FMath::Abs(AcrossInput)>0)?1.5f:0.f):State==1?Speed/210.f:(State==2?Speed/445.f:1.f);
+ if(State>=7)Rate=Speed>490?2.52f:1.81f;
  Phase+=Dt*30*Rate/Length[State];
  Phase=RollTime>0?FMath::Min(.9999f,1.f-RollTime/.9f):Vaulting?FMath::Min(.9999f,VaultT):State==3?FMath::Min(Phase,0.9999f):FMath::Frac(Phase);
  const float Pos=Start[State]+Length[State]*Phase;
@@ -168,8 +185,9 @@ void AEmberPawn::MakePark()
  FMemoryReader R(Data);
  int32 Num,NumIndices,GateStart,Count;
  R<<Num<<NumIndices<<GateStart<<Count;
- if(Num<1||Num>1250000||NumIndices<1||NumIndices>1900000||GateStart<=0||GateStart>=NumIndices||Count<0||Count>1000||Data.Num()!=16+40*Num+4*NumIndices+28*Count)return;
+ if(Num<1||Num>1650000||NumIndices<1||NumIndices>2400000||GateStart<=0||GateStart>=NumIndices||Count<0||Count>3600||Data.Num()!=16+40*Num+4*NumIndices+28*Count)return;
  TArray<FVector> P,N;
+ TArray<FVector2D> KitUV;
  TArray<FColor> C;
  TArray<int32> I;
  TArray<float> K;
@@ -179,7 +197,7 @@ void AEmberPawn::MakePark()
   P.Add(FVector(z,x,y)*100);
   N.Add(FVector(nz,nx,ny).GetSafeNormal());
   C.Add(FLinearColor::FromSRGBColor(FColor(uint8(r*255+.5),uint8(g*255+.5),uint8(b*255+.5))).ToFColor(false));
-  K.Add(k);
+  K.Add(k);KitUV.Add(FVector2D(r,g));
  }
  I.SetNum(NumIndices);R.Serialize(I.GetData(),NumIndices*4);
  for(int32 j:I)if(j<0||j>=Num)return;
@@ -191,11 +209,13 @@ void AEmberPawn::MakePark()
  auto MakeBox=[Site](FVector Pos,FVector Half){
   auto* B=NewObject<UBoxComponent>(Site);
   B->SetupAttachment(Site->GetRootComponent());B->SetRelativeLocation(Pos);
-  B->InitBoxExtent(Half);B->SetCollisionProfileName(TEXT("BlockAll"));if(Pos.X>10000&&Pos.X<13100&&FMath::Abs(Pos.Y)<1250)B->SetCollisionResponseToChannel(ECC_Camera,ECR_Ignore);B->RegisterComponent();return B;
+  B->InitBoxExtent(Half);B->SetCollisionProfileName(TEXT("BlockAll"));B->RegisterComponent();return B;
  };
  for(int32 j=0;j<Count;j++){
   float x,y,z,w,h,d,k;R<<x<<y<<z<<w<<h<<d<<k;
   auto* B=MakeBox(FVector(z,x,y+h*.5)*100,FVector(d,w,h)*50);
+  if(k>=20&&k<24){ServiceBlocks.Add(B);ServiceIds.Add(int32(k)-20);}
+  if(k>900.f)B->SetRelativeRotation(FRotator(0,FMath::RadiansToDegrees(k-1000.f),0));
   if(k==2)B->ComponentTags.Add(TEXT("Parkour"));
  }
  GateBlock=MakeBox(FVector(8400,0,515),FVector(15,200,155));
@@ -211,6 +231,13 @@ void AEmberPawn::MakePark()
  };
  LeftDoor=BuildPiece(GateStart,NumIndices,-5,FVector::ZeroVector);
  RightDoor=BuildPiece(GateStart,NumIndices,5,FVector::ZeroVector);
+ IceBlock=MakeBox(FVector(12989,0,150),FVector(7,100,150));
+ for(int32 n=0;n<4;++n)ServiceDoors.Add(BuildPiece(GateStart,NumIndices,20+n,FVector::ZeroVector));
+ HomePanel=BuildPiece(GateStart,NumIndices,13,FVector::ZeroVector);
+ AwayPanel=BuildPiece(GateStart,NumIndices,14,FVector::ZeroVector);
+ HomeBlock=MakeBox(FVector(12842,318,100),FVector(6,100,100));
+ AwayBlock=MakeBox(FVector(12842,-318,100),FVector(6,100,100));
+ IceDoor=BuildPiece(GateStart,NumIndices,11,FVector::ZeroVector);
  Scanner=BuildPiece(GateStart,NumIndices,6,FVector::ZeroVector);
  int32 FirstNPC=GateStart;
  while(FirstNPC>0&&K[I[FirstNPC-1]]>=100.f)--FirstNPC;
@@ -235,15 +262,30 @@ void AEmberPawn::MakePark()
  Lit->GetExpressionCollection().AddExpression(VC);
  Lit->GetEditorOnlyData()->EmissiveColor.Connect(0,VC);
  Lit->PreEditChange(nullptr);Lit->PostEditChange();
- TArray<int32> ArenaI,OutdoorI;
+ TArray<int32> ArenaI,OutdoorI,KitI;
+ UTexture2D* Atlas=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("EmberData/kit.jpg"));
  for(int32 j=0;j<I.Num();j+=3){
   int32 Id=I[j];bool Inside=K[Id]>=7.f|| (P[Id].X>8400&&P[Id].X<10100&&FMath::Abs(P[Id].Y)<995&&P[Id].Z<860);
-  auto& Group=Inside?ArenaI:OutdoorI;
+  auto& Group=(Atlas&&K[Id]==31.f)?KitI:(Inside?ArenaI:OutdoorI);
   Group.Add(I[j]);Group.Add(I[j+1]);Group.Add(I[j+2]);
  }
  Park->CreateMeshSection(0,P,OutdoorI,N,TArray<FVector2D>(),C,TArray<FProcMeshTangent>(),false);
  Park->CreateMeshSection(1,P,ArenaI,N,TArray<FVector2D>(),C,TArray<FProcMeshTangent>(),false);
  Park->SetMaterial(1,Lit);
+ if(Atlas){
+  UMaterial* Fabric=NewObject<UMaterial>(GetTransientPackage(),NAME_None,RF_Transient);
+  Fabric->TwoSided=true;
+  auto* Sample=NewObject<UMaterialExpressionTextureSample>(Fabric);
+  Sample->Texture=Atlas;
+  Fabric->GetExpressionCollection().AddExpression(Sample);
+  Fabric->GetEditorOnlyData()->EmissiveColor.Connect(0,Sample);
+  Fabric->PreEditChange(nullptr);Fabric->PostEditChange();
+  Park->CreateMeshSection(2,P,KitI,N,KitUV,C,TArray<FProcMeshTangent>(),false);
+  Park->SetMaterial(2,Fabric);
+ }
+ for(auto& Panel:ServiceDoors)Panel->SetMaterial(0,Lit);
+ HomePanel->SetMaterial(0,Lit);AwayPanel->SetMaterial(0,Lit);
+ IceDoor->SetMaterial(0,Lit);
  Scanner->SetMaterial(0,Lit);
 #endif
  UE_LOG(LogTemp,Display,TEXT("SKA PARK READY: %d vertices %d colliders"),Num,Count);
@@ -251,6 +293,21 @@ void AEmberPawn::MakePark()
 void AEmberPawn::Interact()
 {
  FVector Pos=GetActorLocation();
+ if(TicketState==2&&Pos.Z<245&&FMath::Abs(FMath::Abs(Pos.Y)-2735)<200&&FMath::Abs(FMath::Abs(Pos.X-14400)-1195)<200){
+  int32 Id=(Pos.Y<0?2:0)+((Pos.X>14400)==(Pos.Y>0)?1:0);
+  double Dist=FVector2D(FMath::Abs(Pos.Y)-2200,FMath::Abs(Pos.X-14400)-600).Size();
+  if(!ServiceOpen[Id]||FMath::Abs(Dist-800)>70)ServiceOpen[Id]=!ServiceOpen[Id];
+  return;
+ }
+ if(TicketState==2&&FMath::Abs(Pos.X-12842)<132&&FMath::Abs(FMath::Abs(Pos.Y)-318)<126){
+  bool& Open=Pos.Y>0?HomeOpen:AwayOpen;
+  if(!Open||FMath::Abs(Pos.X-12842)>48)Open=!Open;
+  return;
+ }
+ if(TicketState==2&&FMath::Abs(Pos.X-12989)<235&&FMath::Abs(Pos.Y)<190){
+  if(FMath::Abs(Pos.X-12989)>56)IceOpen=!IceOpen;
+  return;
+ }
  if(Pos.X>8725&&Pos.X<9136&&FMath::Abs(Pos.Y)<665){
   if(TicketState==0){TicketState=1;Credits-=500;Feedback=TEXT("Билет куплен • Сектор 101 • Остаток 500 ₽");}
   else Feedback=TEXT("Билет уже есть");
@@ -268,6 +325,23 @@ void AEmberPawn::UpdatePark(float Dt)
  if(GateBlock){
   const FVector Pos=GetActorLocation();
   if(FMath::Abs(Pos.X-8400)<56&&FMath::Abs(Pos.Y)<234)OpenGate=true;
+  if(IceSlide>.94f&&FMath::Abs(Pos.X-12989)<52&&FMath::Abs(Pos.Y)<130)IceOpen=true;
+  for(int32 n=0;n<ServiceDoors.Num();++n){
+   ServiceT[n]=FMath::FInterpConstantTo(ServiceT[n],ServiceOpen[n]?1.f:0.f,Dt,.83f);
+   ServiceDoors[n]->SetRelativeLocation(FVector(0,0,315*ServiceT[n]));
+  }
+  for(int32 n=0;n<ServiceBlocks.Num();++n)ServiceBlocks[n]->SetCollisionEnabled(ServiceT[ServiceIds[n]]>.87f?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryAndPhysics);
+  auto SlideBench=[&](UProceduralMeshComponent* Panel,UBoxComponent* Block,float& T,bool& Open,float Side){
+   if(T>.93f&&FMath::Abs(Pos.X-12842)<48&&FMath::Abs(Pos.Y-318*Side)<125)Open=true;
+   T=FMath::FInterpConstantTo(T,Open?1.f:0.f,Dt,2.f);
+   Panel->SetRelativeLocation(FVector(-18*T,Side*200*T,0));
+   Block->SetCollisionEnabled(T>.93f?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryAndPhysics);
+  };
+  SlideBench(HomePanel,HomeBlock,HomeT,HomeOpen,1);
+  SlideBench(AwayPanel,AwayBlock,AwayT,AwayOpen,-1);
+  IceSlide=FMath::FInterpConstantTo(IceSlide,IceOpen?1.f:0.f,Dt,1.65f);
+  IceDoor->SetRelativeLocation(FVector(0,212*IceSlide,0));
+  IceBlock->SetCollisionEnabled(IceSlide>.94f?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryAndPhysics);
   GateT=FMath::FInterpConstantTo(GateT,OpenGate?1.f:0.f,Dt,1.6f);
   LeftDoor->SetRelativeLocation(FVector(0,-195*GateT,0));RightDoor->SetRelativeLocation(FVector(0,195*GateT,0));
   GateBlock->SetCollisionEnabled(GateT>.65f?ECollisionEnabled::NoCollision:ECollisionEnabled::QueryAndPhysics);
@@ -278,7 +352,7 @@ void AEmberPawn::UpdatePark(float Dt)
  Energy=FMath::Clamp(Energy+Dt*(OnWall?-.19f:Fast&&GetVelocity().Size2D()>285?-.083f:.16f),0.f,1.f);
  if(Energy<=0)Fatigued=true;
  if(Energy>.24f)Fatigued=false;
- Move->MaxWalkSpeed=Fast&&!Fatigued?570:268;
+ Move->MaxWalkSpeed=Fast&&!Fatigued?912.f:428.8f;
  WalkTime+=Dt;MessageT=FMath::Max(0.f,MessageT-Dt);
  for(int32 j=0;j<Crowd.Num();j++){
   int32 Id=j/5,Part=j%5;
@@ -385,6 +459,12 @@ void AEmberHUD::DrawHUD()
  FVector Pos=Hero->GetActorLocation();
  FString Hint=TEXT("WASD   Ходьба     Shift   Бег     Пробел   Прыжок");
  if(Hero->MessageT>0)Hint=Hero->Feedback;
+ else if(Hero->TicketState==2&&Pos.Z<245&&FMath::Abs(FMath::Abs(Pos.Y)-2735)<200&&FMath::Abs(FMath::Abs(Pos.X-14400)-1195)<200)
+  Hint=TEXT("E   Ворота для заливочной машины");
+ else if(Hero->TicketState==2&&FMath::Abs(Pos.X-12842)<132&&FMath::Abs(FMath::Abs(Pos.Y)-318)<126)
+  Hint=Pos.Y>0?TEXT("E   Скамейка хозяев"):TEXT("E   Скамейка гостей");
+ else if(Hero->TicketState==2&&FMath::Abs(Pos.X-12989)<235&&FMath::Abs(Pos.Y)<190)
+  Hint=Hero->IceOpen?TEXT("E   Закрыть калитку"):TEXT("E   Открыть калитку на лёд");
  else if(Pos.X>8725&&Pos.X<9136&&FMath::Abs(Pos.Y)<665)Hint=Hero->TicketState==0?TEXT("E   Купить билет • 500 ₽"):TEXT("Билет • Сектор 101");
  else if(Pos.X>9240&&Pos.X<9650&&FMath::Abs(Pos.Y)<190&&Hero->TicketState!=2)Hint=TEXT("E   Приложить билет");
  else if(FMath::Abs(Pos.X-8400)<360&&FMath::Abs(Pos.Y)<290)
