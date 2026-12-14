@@ -1,0 +1,17 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shanghai Dragons • Мерч</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;width:min(1180px,94%);background:#091526;color:#eff4ff;font:16px system-ui}
+header{padding:40px 0 24px}b{color:#ff833d;letter-spacing:2px;font-size:13px}h1{font-size:clamp(28px,5vw,55px);margin:8px 0 16px;line-height:1.04}
+a{color:inherit;text-underline-offset:5px;text-decoration-color:#f47a32}nav{display:flex;flex-wrap:wrap;gap:12px 24px}
+figure{margin:30px 0 58px;scroll-margin:20px}img{background:radial-gradient(#415774,#1c3046);width:100%;border-radius:8px;display:block}
+figcaption{margin-bottom:14px;font-weight:600;font-size:clamp(17px,2.1vw,25px)}span{font-size:14px;color:#ff833d;margin-right:15px}footer{margin-bottom:36px;color:#bac9dc}
+</style>
+<header><b>SHANGHAI DRAGONS &nbsp; / &nbsp; LONG</b><h1>Киоск клубного мерча</h1>
+<nav><a href="#Mini">Мини-маскот</a><a href="#Bomber">Бомбер</a><a href="#Kiosk">Киоск</a><a href="#Team">Джерси и худи</a><a href="#Scarves">Шарфы и эмблема</a><a href="#Accessories">Аксессуары</a></nav></header>
+<main></main><footer>Рендеры Blender Cycles. Нажмите на изображение, чтобы открыть его в полном размере.</footer>
+<script>
+for(const [i,[name,title]] of Object.entries({Mini:"Мини-маскот · вид спереди",Bomber:'Бомбер · вид спереди и со спины',Kiosk:'Выкладка в киоске',Team:'Три джерси и худи',Scarves:'Пять шарфов и световая эмблема',Accessories:'Кепки, шайбы и плюшевый маскот'}).entries()){
+ document.querySelector('main').insertAdjacentHTML('beforeend','<figure id="'+name+'"><figcaption><span>0'+(i+1)+'</span>'+title+'</figcaption><a href="'+name+'.png"><img alt="'+title+'" src="'+name+'.png"></a></figure>')
+}
+</script></html>

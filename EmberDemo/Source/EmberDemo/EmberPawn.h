@@ -29,19 +29,22 @@ class EMBERDEMO_API AEmberPawn : public ACharacter
 public:
  AEmberPawn();
  friend class AEmberHUD;
+ friend class ATicketTerminal;
+ friend class AArenaTurnstile;
+ virtual void CalcCamera(float Dt,FMinimalViewInfo& View) override;
  virtual void BeginPlay() override;
  virtual void Tick(float Dt) override;
  virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
 private:
  UPROPERTY()
  TObjectPtr<class UProceduralMeshComponent> Body;
- struct FEmberWeight{uint16 A,B;float W;};
+ struct FEmberWeight{uint8 Joint[4];float Weight[4];};
  TArray<FEmberWeight> Weights;
  TArray<FVector> Base,Normal,Points,Normals;
  TArray<FColor> Colors;
  TArray<int32> Indices;
  TArray<float> Frames;
- float Palette[276]={};
+ float Palette[52*12]={};
  int32 Prev=-1;
  float Phase=0;
  bool Ready=false;
@@ -67,6 +70,25 @@ private:
  UPROPERTY() TObjectPtr<UBoxComponent> TurnBlock;
  UPROPERTY() TArray<TObjectPtr<UProceduralMeshComponent>> Crowd;
  TArray<FVector> CrowdRest;
+ UPROPERTY() TObjectPtr<class ATicketTerminal> ActiveTerminal;
+ UPROPERTY() TObjectPtr<class ATicketTerminal> PendingTicket;
+ UPROPERTY() TObjectPtr<class AArenaTicket> PassItem;
+ UPROPERTY() TObjectPtr<class UWidgetInteractionComponent> Touch;
+ UPROPERTY() TArray<TObjectPtr<class ATicketTerminal>> Terminals;
+ UPROPERTY() TArray<TObjectPtr<class AArenaTurnstile>> Turnstiles;
+ int32 UsedSector=INDEX_NONE;
+ float TerminalBlend=0;
+ bool LeavingTerminal=false;
+ FVector StartPosition=FVector::ZeroVector;
+ FRotator StartFacing=FRotator::ZeroRotator;
+ void InstallTerminals();
+ void UpdateTerminal(float Dt);
+ void ExitTerminal();
+ void PressDisplay();
+ void ReleaseDisplay();
+ void SaveTicket();
+ ATicketTerminal* NearbyMachine() const;
+ AArenaTurnstile* NearbyLane() const;
  int32 TicketState=0,Credits=1000;
  float ScanT=0,WalkTime=0,RollTime=0,MessageT=0;
  double FallHeight=0;

@@ -1,6 +1,7 @@
 let X=0,Y=0,Z=-22,yaw=0,pitch=.045,heading=0,dist=3.35,phase=0,prev=-1,vy=0,ground=true,energy=1,climbing=false,opened=false,gate=0,drag=false,keys={},jump=false,tired=false,help=true
 let ticket=0,cash=1000,notice='',hold=0,roll=0,clock=0,fallPeak=0,drop=0
 const sectors=foyerLayout()
+terminals=sectors.flatMap(s=>[3.51,4.65].map((u,i)=>new BP_TicketTerminal(s,u,2*s.id+i)))
 const foyerRadius=(x,z)=>hypot(x/1.22,z-144)
 const foyerEntry=(x,z)=>abs(x)<9.1&&z>=84.26&&z<97
 const inFoyer=(x=X,z=Z)=>!inBowl&&(foyerEntry(x,z)||entered&&(foyerRadius(x,z)>=49.1&&foyerRadius(x,z)<=57.1||tunnelAt(sectors,x,z)))
@@ -10,19 +11,19 @@ for(const s of sectors)Object.assign(s,{scanned:false,cleared:false,open:0,doorH
 
 
 let pushHand=0
-const renderBones=new Float32Array(276)
+const renderBones=new Float32Array(624)
 function doorPushPose(){
  if(pushHand<=0&&!itemCan&&kickLeft<=0)return mix
  renderBones.set(mix)
  // The browser skeleton stores forward, right and up in centimetres.
- const bind=[0,21.594,112.336],shoulder=8*12
+ const bind=[0,18.178,112.10],shoulder=26*12
  const pivot=[0,1,2].map(row=>bind.reduce((sum,v,j)=>sum+v*mix[shoulder+row*4+j],mix[shoulder+row*4+3]))
  const amount=clamp(min((.58-pushHand)/.095,pushHand/.23),0,1)
  const lift=paintTask?1.13+.14*sin(paintTask.time*13):itemCan?.22:0
  const angle=max(1.27*amount,lift),c=cos(angle),s=sin(angle)
  const pan=paintTask?(.22-.56*paintTask.time/sprayDuration)+.13*sin(paintTask.time*8):0
  const cp=cos(pan),sp=sin(pan)
- for(let joint=8;joint<=10;joint++){
+ for(let joint=26;joint<=43;joint++){
   let a=joint*12
   for(let j=0;j<4;j++){
    const center=j===3?pivot:[0,0,0]
@@ -35,9 +36,9 @@ function doorPushPose(){
  }
  if(kickLeft>0){
   const t=1-kickLeft/.66,kick=sin(PI*t),a=-1.60*kick
-  const shoulder=11*12,bindLeg=[0,9.204,67.50]
+  const shoulder=48*12,bindLeg=[0,8.332,72.716]
   const jointCenter=[0,1,2].map(row=>bindLeg.reduce((sum,v,j)=>sum+v*mix[shoulder+row*4+j],mix[shoulder+row*4+3]))
-  for(let bone=11;bone<=14;bone++)for(let j=0;j<4;j++){
+  for(let bone=48;bone<=51;bone++)for(let j=0;j<4;j++){
    const off=bone*12,center=j===3?jointCenter:[0,0,0]
    const x=mix[off+j]-center[0],z=mix[off+8+j]-center[2]
    const turn=-a
@@ -82,7 +83,7 @@ function handleFoodKey(code){
  const match=/^Digit([1-3])$/.exec(code)
  if(match){
   const [name,price]=menu[Number(match[1])-1]
-  if(cash>=price){cash-=price;tell(name+' · Куплено за '+price+' ₽')}
+  if(cash>=price){cash-=price;savePass();tell(name+' · Куплено за '+price+' ₽')}
   else tell('Недостаточно средств')
   orderMenu=false
  }
@@ -91,11 +92,12 @@ function handleFoodKey(code){
 const nearbySector=()=>sectors.find(s=>{const [u,r]=sectorCoords(s,X,Z);return abs(u)<5.5&&r>43.6&&r<52.6})
 function sectorInteraction(){
  if(!inFoyer()||Y<3.36)return null
+ const machine=nearbyMachine()
+ if(machine)return {machine,kind:'buy',hint:'[E] — Воспользоваться терминалом'}
  const s=nearbySector()
  if(!s)return null
  const [u,r]=sectorCoords(s,X,Z)
  if(s.exitPass)return null
- if(abs(u-4.05)<1.36&&r>50.56&&r<52.4)return {s,kind:'buy',hint:issuedTicket?'Билет уже куплен':'E   Купить билет · 500 ₽'}
  if(abs(u)<1.29&&r>=48.14&&r<49.5&&!s.scanned)return {s,kind:'scan',hint:'E   Приложить билет к турникету'}
  if(abs(u)<1.46&&r>45.1&&r<47.7&&!s.cleared)return {s,kind:'check',hint:'E   Показать билет стюарду'}
 
@@ -112,6 +114,7 @@ function tunnelWallBlocks(x,y,z,pad){
 function lobbyBlocked(x,y,z,camera=false){
  if(tunnelWallBlocks(x,y,z,camera?.14:.27))return true
  if(!entered||inBowl)return false
+ if(y<5.38&&terminals.some(m=>m.blocks(x,z,camera?.09:.29)))return true
  const r=foyerRadius(x,z)
  if(camera&&abs(X)<2.05&&abs(Z-84)<3.7&&abs(x)<1.68&&z>=76&&z<88&&r>=56.34)return false
  if(foyerEntry(x,z)&&r>=56.34)return camera&&y>8.34
@@ -128,7 +131,7 @@ function lobbyBlocked(x,y,z,camera=false){
  }
  for(const o of sectors){
   const [u,d]=sectorCoords(o,x,z)
-  if(d>49.57&&d<50.73&&u>2.82&&u<5.29&&y<5.91)return true
+
   if(o.id%2===0&&abs(u+9.6)<2.9&&d>53.78&&d<55.81&&y<6.86)return true
  }
  return false
@@ -187,12 +190,9 @@ function action(){
  const check=sectorInteraction()
  if(check){
   const {s,kind}=check
-  if(kind==='buy'){
-   if(!issuedTicket&&cash>=500){cash-=500;issuedTicket=true;tell('Билет куплен · 500 ₽')}
-   else if(!issuedTicket)tell('Недостаточно средств на билет')
-   else tell('Билет уже куплен')
-  }else if(!issuedTicket)tell('Купи билет в автомате у входа')
-  else if(kind==='scan'){s.scanned=true;tell('Билет принят турникетом')}
+  if(kind==='buy')startMachine(check.machine)
+  else if(kind==='scan')scanPass(s)
+  else if(!s.scanned)tell('Необходим билет для прохода')
   else if(kind==='check'){s.cleared=true;tell('Стюард проверил билет. Проход открыт')}
 
   return
@@ -203,9 +203,14 @@ function action(){
 }
 let dxVisual=0,inspect=false
 let cameraY=0,boom=3.35
-function reset(k){paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=issuedTicket=false;for(const s of sectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;cash=1000;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;energy=1;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={}}
+function reset(k){printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=issuedTicket=false;for(const s of sectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;cash=1000;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;energy=1;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={};loadPass()}
 function near(){return abs(Z-84)<3.6&&abs(X)<2.9}
-onkeydown=e=>{if(mascotInput(e)||handleSprayKey(e)||beginMascotKick(e))return;if(e.repeat)return;if(handleFoodKey(e.code)){e.preventDefault();return}if(e.code==='F1'){e.preventDefault();el('info').classList.toggle('tutorial');return}if(e.code.startsWith('Key')&&e.code!=='KeyH')el('info').classList.remove('tutorial');keys[e.code]=1
+onkeydown=e=>{
+ if(interaction){
+  if(!e.repeat&&(e.code==='KeyE'||e.code==='Escape'))leaveMachine()
+  e.preventDefault();return
+ }
+ if(mascotInput(e)||handleSprayKey(e)||beginMascotKick(e))return;if(e.repeat)return;if(handleFoodKey(e.code)){e.preventDefault();return}if(e.code==='F1'){e.preventDefault();el('info').classList.toggle('tutorial');return}if(e.code.startsWith('Key')&&e.code!=='KeyH')el('info').classList.remove('tutorial');keys[e.code]=1
 if(e.code==='Digit4'){reset(3);ticket=2;gate=1;opened=true;X=15.5;Z=114.3;Y=cameraY=.05;heading=yaw=PI;pitch=.03;el('info').classList.remove('tutorial')}
 if(e.code==='KeyV'&&locker())inspect=!inspect
 if(e.code==='KeyE')action()
@@ -213,9 +218,11 @@ if(e.code==='KeyH')document.body.classList.toggle('hide')
 if(e.code==='Space'){e.preventDefault();jump=true}
 if(['Digit1','Digit2','Digit3','KeyR'].includes(e.code))reset(+e.code.slice(-1))}
 onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};drag=false}
-canvas.onpointerdown=e=>{drag=true;canvas.setPointerCapture(e.pointerId)}
-canvas.onpointerup=()=>drag=false;canvas.onpointermove=e=>{if(drag){yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,locker()?-1.48:-.29,1.08)}}
-canvas.onwheel=e=>dist=clamp(dist+e.deltaY*.002,1.5,6)
+canvas.onpointerdown=e=>{if(interaction){pressMachine(e);return}drag=true;canvas.setPointerCapture(e.pointerId)}
+canvas.onpointerup=()=>drag=false;canvas.onpointermove=e=>{
+ if(interaction){interaction.hover=screenButton(e);canvas.style.cursor=interaction.hover?'pointer':'default';return}
+ if(drag){yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,locker()?-1.48:-.29,1.08)}}
+canvas.onwheel=e=>!interaction&&(dist=clamp(dist+e.deltaY*.002,1.5,6))
 const door=[0,3.6,84,4,3.1,.3,1],colliders=scene.bounds.filter(b=>b[6]<900).concat([door,iceDoor,...panels.map(o=>o.box)])
 function inside(b,x,z,r=.29){return abs(x-b[0])<b[3]/2+r&&abs(z-b[2])<b[5]/2+r}
 // Six paired stair openings. The corners follow the rink's circular ends.
@@ -344,6 +351,8 @@ function hitsVisitor(x,y,z){
  return crowdEnabled&&visitors.some(npc=>abs(npc.y-y)<1.42&&hypot(npc.x-x,npc.z-z)<.59&&hypot(npc.x-x,npc.z-z)<hypot(npc.x-X,npc.z-Z)-.0001)
 }
 function tick(dt){
+ const locked=stepMachine(dt)
+
  updateMascot(dt)
  tickSpray(dt)
  updateCrowd(dt)
@@ -371,8 +380,8 @@ function tick(dt){
  yaw+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*2
  pitch=clamp(pitch+((keys.ArrowDown||0)-(keys.ArrowUp||0))*dt,locker()?-1.48:-.29,1.08)
  if(abs(Z-84)<.53&&abs(X)<2.23&&gate>.65)opened=true;gate=clamp(gate+dt*(opened?1.6:-1.6),0,1)
- let forward=paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyW||0)-(keys.KeyS||0)
- let side=paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyD||0)-(keys.KeyA||0)
+ let forward=locked||paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyW||0)-(keys.KeyS||0)
+ let side=locked||paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyD||0)-(keys.KeyA||0)
  if(paintTask||mascotLocks()||kickLeft>0)jump=false
  let run=(keys.ShiftLeft||keys.ShiftRight)&&!tired,mag=hypot(forward,side),speed=mag?(run?9.12:4.288):0
  let dx=(sin(yaw)*forward+cos(yaw)*side)/max(1,mag),dz=(cos(yaw)*forward-sin(yaw)*side)/max(1,mag)
@@ -489,6 +498,7 @@ function tick(dt){
   if(r>49.72||abs(u)>s.half+.09){
    s.exitPass=false
    for(const gate of sectors){gate.scanned=false;gate.cleared=false}
+   savePass()
   }
  }
  }
@@ -508,7 +518,7 @@ function tick(dt){
  let advance=st&&beforeStair?st[0]-beforeStair[0]:0
  let stairs=ground&&mag&&st&&abs(advance)>.0001
  let uphill=advance>0
- let state=roll?6:vault?5:climbing?4:!ground?3:!mag?0:stairs?(uphill?7:8):run?2:1
+ let state=interaction&&!interaction.leaving&&interaction.t<.62?1:roll?6:vault?5:climbing?4:!ground?3:!mag?0:stairs?(uphill?7:8):run?2:1
  dxVisual+=(Number(!!stairs)-dxVisual)*min(1,dt*19)
  if(state!==prev){phase=0;prev=state}
  phase+=dt*[.416,1.78,2.62,1.23,mag?1.46:0,1,1,run?3.15:2.26,run?3.15:2.26][state];phase=state===3?min(.999,phase):phase%1
@@ -517,7 +527,7 @@ function tick(dt){
  if(vault)phase=min(.999,vault.t)
  if(roll)phase=min(.999,1-roll/.9)
  let f=[0,73,104,125,150,183,206,234,259][state]+[72,30,20,24,32,22,27,24,24][state]*phase,k=Math.floor(f),a=f-k
- for(let j=0;j<276;j++)mix[j]+=((1-a)*frames[k*276+j]+a*frames[(k+1)*276+j]-mix[j])*(vault||roll?1:min(1,dt*22))
+ for(let j=0;j<624;j++)mix[j]+=((1-a)*frames[k*624+j]+a*frames[(k+1)*624+j]-mix[j])*(vault||roll?1:min(1,dt*22))
  el('ask').textContent=paintTask&&!orderMenu?sprayPrompt():orderMenu?menu.map(([n,p],i)=>(i+1)+' · '+n+' '+p+' ₽').join('　　 ')+'　　 Esc · Закрыть':roll?'':nearBay()?(nearBay().open?'E   Закрыть ворота':'E   Открыть ворота для заливочной машины'):bench()?('E   '+(sideDoor().open?'Закрыть':'Открыть')+' · '+(X>0?'Хозяева':'Гости')):nearIce()?(iceOpen?'E   Закрыть калитку':'E   Открыть калитку на лёд'):sectorInteraction()?.hint|| (foodCounter()?'E   Сделать заказ у продавца':near()?(opened?'E   Закрыть двери':'E   Открыть двери'):climbing?'WASD   Перемещение   ·   Отпусти пробел для спуска':vault?'':low?'W + Пробел   Перемахнуть':wall?'W + Пробел   Взобраться':X<-5&&Z>11&&Z<35?'Оранжевая кромка   ·   Удерживай W + Пробел':sprayPrompt())
  el('msg').style.top=indoors()?'auto':'6%';el('msg').style.bottom=indoors()?'2%':'auto'
  el('msg').textContent=hold>0?notice:locker()?'V   Сменить вид     ·     H   Интерфейс':Y<1&&Z>126&&Z<129&&X>7&&X<20?'Раздевалка Dragons   ·   За скамейкой хозяев':Y<1&&abs(X+15.5)<1.9&&abs(Z-127)<2?'Гостевая раздевалка   ·   Закрыто':inFoyer()?'Круговое фойе · '+(issuedTicket?'Билет куплен':'Баланс '+cash+' ₽'):indoors()&&Z>113&&Z<118&&Y<4?'↓   К борту по центру    ·    ↑   На ярус по краям':Y>8.3&&Z<103?'Верхняя площадка   ·   Сектор 101':'';el('st').style.width=100*energy+'%'
@@ -633,6 +643,7 @@ function draw(){heroPass();
   const shot=mascotCamera(eye,front,right,up)
   eye=shot.eye;front=shot.front;right=shot.right;up=shot.up
  }else mascot.camera=null
+ if(interaction)[eye,front,right,up]=machineCamera(eye,front,right,up)
  for(let p of [sky,main]){
  g.useProgram(p);g.uniform3fv(loc('front',p),front);g.uniform3fv(loc('rightV',p),right);g.uniform3fv(loc('upV',p),up);let lens=locker()?(closeView?1.45:1.55):1.98;g.uniform2f(loc('scale',p),lens*h/w,lens)
  if(p===sky){g.disable(g.DEPTH_TEST);g.bindVertexArray(null);g.drawArrays(g.TRIANGLES,0,3);g.enable(g.DEPTH_TEST)}
@@ -641,6 +652,7 @@ function draw(){heroPass();
  let o=bays[j%4],{x,z,c,b}=leaf(o,j<4?-1:1,o.t)
  hinges.set([x,z,c,b],j*4)
  }
+ paintMachines()
  g.uniform4fv(loc('hinges[0]'),hinges);g.uniform1fv(loc('sectorOpen[0]'),sectors.map(s=>s.open))
  for(const s of sectors)for(const side of [-1,1]){
   const h=sectorLeaf(s,side,s.swing)
@@ -658,7 +670,7 @@ function draw(){heroPass();
  g.uniform1i(loc('pass'),0);g.bindVertexArray(land);if(indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)){g.drawElements(g.TRIANGLES,scene.idx.length-insideStart,g.UNSIGNED_INT,insideStart*4)}
  else if(Z<72){g.drawElements(g.TRIANGLES,insideStart,g.UNSIGNED_INT,0);g.drawElements(g.TRIANGLES,scene.idx.length-insideEnd,g.UNSIGNED_INT,insideEnd*4)}
  else g.drawElements(g.TRIANGLES,scene.idx.length,g.UNSIGNED_INT,0)
- g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView)g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
+ g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView&&(!interaction||interaction.t<.44))g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
  const lens=locker()?(closeView?1.45:1.55):1.98
  drawSpray(eye,front,right,up,[lens*h/w,lens])
  hud()
@@ -672,6 +684,11 @@ if(location.hash==='#spray'){
  const a=PI/8
  X=sin(a)*50.31*1.22;Z=144-cos(a)*50.31;Y=cameraY=3.63
  heading=yaw=-a;pitch=.12;itemCan=true
+ el('info').classList.remove('tutorial')
+}
+loadPass()
+if(location.hash==='#terminal'){
+ reset(3);entered=true;opened=true;gate=1;X=3.51;Z=92.54;Y=cameraY=3.63;pitch=.12
  el('info').classList.remove('tutorial')
 }
 mascotLoad()

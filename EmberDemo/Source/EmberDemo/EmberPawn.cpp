@@ -1,5 +1,10 @@
 ﻿#include "EmberPawn.h"
 #include "MascotQuest.h"
+#include "TicketTerminal.h"
+#include "Components/WidgetInteractionComponent.h"
+#include "Components/WidgetComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Camera/CameraTypes.h"
 #include "EngineUtils.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -61,6 +66,11 @@ AEmberPawn::AEmberPawn()
  Body->SetupAttachment(GetRootComponent());
  Body->SetRelativeLocation(FVector(0,0,-83));
  Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+ Touch=CreateDefaultSubobject<UWidgetInteractionComponent>(TEXT("TerminalPointer"));
+ Touch->SetupAttachment(GetRootComponent());
+ Touch->InteractionSource=EWidgetInteractionSource::Mouse;
+ Touch->InteractionDistance=400;
+ Touch->bEnableHitTesting=false;
  auto* Arm=CreateDefaultSubobject<USpringArmComponent>(TEXT("Boom"));
  Arm->SetupAttachment(GetRootComponent());
  Arm->TargetArmLength=335;
@@ -76,6 +86,9 @@ AEmberPawn::AEmberPawn()
 void AEmberPawn::SetupPlayerInputComponent(UInputComponent* Input)
 {
  Super::SetupPlayerInputComponent(Input);
+ Input->BindKey(EKeys::Escape,IE_Pressed,this,&AEmberPawn::ExitTerminal);
+ Input->BindKey(EKeys::LeftMouseButton,IE_Pressed,this,&AEmberPawn::PressDisplay).bConsumeInput=false;
+ Input->BindKey(EKeys::LeftMouseButton,IE_Released,this,&AEmberPawn::ReleaseDisplay).bConsumeInput=false;
  Input->BindAxis("Forward",this,&AEmberPawn::Forward);
  Input->BindAxis("Right",this,&AEmberPawn::Right);
  Input->BindAxis("Turn",this,&APawn::AddControllerYawInput);
@@ -105,7 +118,7 @@ void AEmberPawn::BeginPlay()
  FMemoryReader R(Bytes);
  int32 Count,IndexCount;
  R<<Count<<IndexCount;
- if(Count!=52540 || IndexCount!=265269 || Bytes.Num()!=8+Count*36+IndexCount*4+284*23*48)return;
+ if(Count!=57795 || IndexCount!=269640 || Bytes.Num()!=8+Count*48+IndexCount*4+284*52*48)return;
  Base.SetNum(Count);Normal.SetNum(Count);Points.SetNum(Count);Normals.SetNum(Count);Colors.SetNum(Count);Weights.SetNum(Count);Indices.SetNum(IndexCount);
  for(int32 i=0;i<Count;i++){
   float X,Y,Z,A,B,C;
@@ -114,15 +127,29 @@ void AEmberPawn::BeginPlay()
   uint8 Red,Green,Blue,Alpha;
   R<<Red<<Green<<Blue<<Alpha;
   Colors[i]=FLinearColor::FromSRGBColor(FColor(Red,Green,Blue,Alpha)).ToFColor(false);
-  auto& Skin=Weights[i];R<<Skin.A<<Skin.B<<Skin.W;
-  if(Skin.A>=23||Skin.B>=23)return;
+  auto& Skin=Weights[i];for(uint8& Joint:Skin.Joint){R<<Joint;if(Joint>=52)return;}
+  for(float& Weight:Skin.Weight)R<<Weight;
  }
  R.Serialize(Indices.GetData(),IndexCount*4);
  for(int32 Id:Indices)if(Id<0||Id>=Count)return;
- Frames.SetNum(284*23*12);
+ Frames.SetNum(284*52*12);
  R.Serialize(Frames.GetData(),Frames.Num()*4);
  if(R.IsError()){Frames.Empty();return;}
- Body->CreateMeshSection(0,Base,Indices,Normal,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
+ TArray<FVector2D> BodyUV;
+#if WITH_EDITOR
+ TArray<uint8> UVBytes;
+ if(FFileHelper::LoadFileToArray(UVBytes,*(FPaths::ProjectContentDir()/TEXT("EmberData/Long.uv"))) && UVBytes.Num()==Count*8)
+ {
+  FMemoryReader UVReader(UVBytes);
+  BodyUV.Reserve(Count);
+  for(int32 i=0;i<Count;i++){
+   float U,V;
+   UVReader<<U<<V;
+   BodyUV.Emplace(U,V);
+  }
+ }
+#endif
+ Body->CreateMeshSection(0,Base,Indices,Normal,BodyUV,Colors,TArray<FProcMeshTangent>(),false);
 #if WITH_EDITOR
  UMaterial* Mat=NewObject<UMaterial>(GetTransientPackage(),NAME_None,RF_Transient);
  Mat->TwoSided=true;
@@ -136,12 +163,32 @@ void AEmberPawn::BeginPlay()
  Body->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/EngineDebugMaterials/VertexColor.VertexColor")));
 #endif
  MakePark();
+ InstallTerminals();
+#if WITH_EDITOR
+ // Park pieces share the vertex-color material. Override only the player.
+ if(BodyUV.Num()==Count)
+ {
+  if(auto* Atlas=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("EmberData/Long.png")))
+  {
+   UMaterial* Jersey=NewObject<UMaterial>(GetTransientPackage(),NAME_None,RF_Transient);
+   Jersey->TwoSided=true;
+   auto* Sample=NewObject<UMaterialExpressionTextureSample>(Jersey);
+   Sample->Texture=Atlas;
+   Jersey->GetExpressionCollection().AddExpression(Sample);
+   Jersey->GetEditorOnlyData()->BaseColor.Connect(0,Sample);
+   Jersey->PreEditChange(nullptr);
+   Jersey->PostEditChange();
+   Body->SetMaterial(0,Jersey);
+  }
+ }
+#endif
  if(GetController())GetController()->SetControlRotation(FRotator(-2.6,0,0));
 }
 void AEmberPawn::Tick(float Dt)
 {
  Super::Tick(Dt);
  UpdatePark(Dt);
+ UpdateTerminal(Dt);
  if(KickTime>0)
  {
   KickTime=FMath::Max(0.f,KickTime-Dt);
@@ -164,35 +211,35 @@ void AEmberPawn::Tick(float Dt)
  (At.X>11840&&At.X<12760&&FMath::Abs(At.Y)<200)||
  (At.X>10280&&At.X<11400&&FMath::Abs(FMath::Abs(At.Y)-650)<180));
  const bool GoingUp=Tier?Radial>0:(At.X<8200)==(GetVelocity().X>0);
- const int State=RollTime>0?6:Vaulting?5:OnWall?4:GetCharacterMovement()->IsFalling()?3:(Speed<5?0:(Steps?(GoingUp?7:8):(Speed<490?1:2)));
+ const int State=ActiveTerminal&&!LeavingTerminal&&TerminalBlend<.62f?1:RollTime>0?6:Vaulting?5:OnWall?4:GetCharacterMovement()->IsFalling()?3:(Speed<5?0:(Steps?(GoingUp?7:8):(Speed<490?1:2)));
  if(State!=Prev){if(State==3 || Prev==3 || State==0)Phase=0;Prev=State;}
  const int Start[]={0,73,104,125,150,183,206,234,259};
  const int Length[]={72,30,20,24,32,22,27,24,24};
- float Rate=OnWall?((FMath::Abs(UpInput)+FMath::Abs(AcrossInput)>0)?1.5f:0.f):State==1?Speed/210.f:(State==2?Speed/445.f:1.f);
+ float Rate=ActiveTerminal?1.5f:OnWall?((FMath::Abs(UpInput)+FMath::Abs(AcrossInput)>0)?1.5f:0.f):State==1?Speed/210.f:(State==2?Speed/445.f:1.f);
  if(State>=7)Rate=Speed>490?2.52f:1.81f;
  Phase+=Dt*30*Rate/Length[State];
  Phase=RollTime>0?FMath::Min(.9999f,1.f-RollTime/.9f):Vaulting?FMath::Min(.9999f,VaultT):State==3?FMath::Min(Phase,0.9999f):FMath::Frac(Phase);
  const float Pos=Start[State]+Length[State]*Phase;
  int K=FMath::FloorToInt(Pos);
- for(int j=0;j<276;j++){
-  float Target=FMath::Lerp(Frames[K*276+j],Frames[(K+1)*276+j],Pos-K);
+ for(int j=0;j<624;j++){
+  float Target=FMath::Lerp(Frames[K*624+j],Frames[(K+1)*624+j],Pos-K);
   Palette[j]=Ready&&!Vaulting&&RollTime<=0?FMath::Lerp(Palette[j],Target,FMath::Min(1.f,Dt*25)):Target;
  }
  Ready=true;
- float KickPalette[276];
+ float KickPalette[624];
  const float* SkinPalette=Palette;
  if(KickTime>0)
  {
   FMemory::Memcpy(KickPalette,Palette,sizeof(Palette));
   const float Angle=1.6f*FMath::Sin(PI*(1.f-KickTime/.66f));
-  const FVector Pivot(0,9.204,67.50);
-  const float* Hip=Palette+11*12;
+  const FVector Pivot(0,8.332,72.716);
+  const float* Hip=Palette+48*12;
   const FVector Center(
    Hip[0]*Pivot.X+Hip[1]*Pivot.Y+Hip[2]*Pivot.Z+Hip[3],
    Hip[4]*Pivot.X+Hip[5]*Pivot.Y+Hip[6]*Pivot.Z+Hip[7],
    Hip[8]*Pivot.X+Hip[9]*Pivot.Y+Hip[10]*Pivot.Z+Hip[11]);
   const float C=FMath::Cos(Angle),S=FMath::Sin(Angle);
-  for(int32 Bone=11;Bone<=14;Bone++)
+  for(int32 Bone=48;Bone<=51;Bone++)
   {
    const int32 O=Bone*12;
    for(int32 J=0;J<4;J++)
@@ -207,13 +254,17 @@ void AEmberPawn::Tick(float Dt)
  }
  for(int i=0;i<Base.Num();i++){
   const auto& Skin=Weights[i];
-  const float* A=SkinPalette+Skin.A*12;
-  const float* B=SkinPalette+Skin.B*12;
   const FVector& P=Base[i];const FVector& N=Normal[i];
-  for(int j=0;j<3;j++,A+=4,B+=4){
-   float X=FMath::Lerp(A[0],B[0],Skin.W),Y=FMath::Lerp(A[1],B[1],Skin.W),Z=FMath::Lerp(A[2],B[2],Skin.W);
-   Points[i][j]=X*P.X+Y*P.Y+Z*P.Z+FMath::Lerp(A[3],B[3],Skin.W);
-   Normals[i][j]=X*N.X+Y*N.Y+Z*N.Z;
+  float M[12]={};
+  for(int k=0;k<4;k++){
+   if(Skin.Weight[k]==0.f)continue;
+   const float* Bone=SkinPalette+Skin.Joint[k]*12;
+   for(int j=0;j<12;j++)M[j]+=Bone[j]*Skin.Weight[k];
+  }
+  for(int j=0;j<3;j++){
+   const float* Row=M+j*4;
+   Points[i][j]=Row[0]*P.X+Row[1]*P.Y+Row[2]*P.Z+Row[3];
+   Normals[i][j]=Row[0]*N.X+Row[1]*N.Y+Row[2]*N.Z;
   }
   Normals[i].Normalize();
  }
@@ -317,7 +368,14 @@ void AEmberPawn::MakePark()
  #endif
   Mascot->InstallPart(Part,MascotPart);
  }
- I.SetNum(FirstNPC);
+ // These sections are replaced by physical actors, including the gate leaves.
+ int32 Write=0;
+ for(int32 J=0;J<FirstNPC;J+=3){
+  const int32 Kind=int32(K[I[J]]);
+  if(Kind>=500||(Kind>=50&&Kind<58))continue;
+  for(int32 L=0;L<3;L++)I[Write++]=I[J+L];
+ }
+ I.SetNum(Write);
 
  Park->CreateMeshSection(0,P,I,N,TArray<FVector2D>(),C,TArray<FProcMeshTangent>(),false);
  Park->SetMaterial(0,Body->GetMaterial(0));
@@ -358,7 +416,7 @@ void AEmberPawn::MakePark()
 
 bool AEmberPawn::MaskedInput() const
 {
- return bJournalOpen || (Mascot && Mascot->LocksInput());
+ return ActiveTerminal || bJournalOpen || (Mascot && Mascot->LocksInput());
 }
 void AEmberPawn::Kick()
 {
@@ -370,7 +428,7 @@ void AEmberPawn::Kick()
 }
 void AEmberPawn::QuestJournal()
 {
- if(Mascot && Mascot->LocksInput())return;
+ if(ActiveTerminal || (Mascot && Mascot->LocksInput()))return;
  bJournalOpen=!bJournalOpen;
  if(bJournalOpen)GetCharacterMovement()->StopMovementImmediately();
 }
@@ -390,7 +448,23 @@ void AEmberPawn::ChooseQuest(int32 Choice)
 }
 void AEmberPawn::Interact()
 {
+ if(ActiveTerminal){ExitTerminal();return;}
  if(MaskedInput()||(Mascot&&Mascot->TryTalk(this)))return;
+ if(auto* Machine=NearbyMachine()){
+  ActiveTerminal=Machine;
+  Machine->User=this;
+  Machine->ActivateScreen();
+  StartPosition=GetActorLocation();StartFacing=GetActorRotation();
+  LeavingTerminal=false;TerminalBlend=0;Grip=RequestJump=false;
+  GetCharacterMovement()->StopMovementImmediately();
+  if(auto* PC=Cast<APlayerController>(Controller)){
+   PC->SetIgnoreLookInput(true);PC->SetIgnoreMoveInput(true);
+   PC->bShowMouseCursor=true;
+   PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false));
+  }
+  return;
+ }
+ if(auto* Lane=NearbyLane()){Lane->Scan(this);return;}
  FVector Pos=GetActorLocation();
  if(TicketState==2&&Pos.Z<245&&FMath::Abs(FMath::Abs(Pos.Y)-2735)<200&&FMath::Abs(FMath::Abs(Pos.X-14400)-1195)<200){
   int32 Id=(Pos.Y<0?2:0)+((Pos.X>14400)==(Pos.Y>0)?1:0);
@@ -406,16 +480,6 @@ void AEmberPawn::Interact()
  if(TicketState==2&&FMath::Abs(Pos.X-12989)<235&&FMath::Abs(Pos.Y)<190){
   if(FMath::Abs(Pos.X-12989)>56)IceOpen=!IceOpen;
   return;
- }
- if(Pos.X>8725&&Pos.X<9136&&FMath::Abs(Pos.Y)<665){
-  if(TicketState==0){TicketState=1;Credits-=500;Feedback=TEXT("Билет куплен • Сектор 101 • Остаток 500 ₽");}
-  else Feedback=TEXT("Билет уже есть");
-  MessageT=2.2f;return;
- }
- if(Pos.X>9240&&Pos.X<9650&&FMath::Abs(Pos.Y)<190){
-  if(TicketState==0)Feedback=TEXT("Сначала купи билет в автомате");
-  else{TicketState=2;Feedback=TEXT("Билет принят • Проход открыт");}
-  MessageT=2.2f;return;
  }
  if(FMath::Abs(Pos.X-8400)<360&&FMath::Abs(Pos.Y)<290&&(!OpenGate||FMath::Abs(Pos.X-8400)>65))OpenGate=!OpenGate;
 }
@@ -542,7 +606,7 @@ void AEmberHUD::DrawHUD()
  Super::DrawHUD();
  auto* PC=GetOwningPlayerController();
  auto* Hero=PC?Cast<AEmberPawn>(PC->GetPawn()):nullptr;
- if(!Hero||!Canvas)return;
+ if(!Hero||!Canvas||Hero->ActiveTerminal)return;
  const float W=Canvas->SizeX,H=Canvas->SizeY;
  const float Scale=FMath::Clamp(W/1440.f,.75f,1.8f);
  const FLinearColor Ink(.008f,.017f,.034f,.88f),Gold(1.f,.46f,.06f,1.f);
@@ -579,6 +643,8 @@ void AEmberHUD::DrawHUD()
  FVector Pos=Hero->GetActorLocation();
  FString Hint=TEXT("WASD   Ходьба     Shift   Бег     F   Пинок     J   Журнал");
  if(Hero->MessageT>0)Hint=Hero->Feedback;
+ else if(Hero->NearbyMachine())Hint=TEXT("[E] — Воспользоваться терминалом");
+ else if(Hero->NearbyLane())Hint=TEXT("[E] — Приложить билет к турникету");
  else if(Hero->TicketState==2&&Pos.Z<245&&FMath::Abs(FMath::Abs(Pos.Y)-2735)<200&&FMath::Abs(FMath::Abs(Pos.X-14400)-1195)<200)
   Hint=TEXT("E   Ворота для заливочной машины");
  else if(Hero->TicketState==2&&FMath::Abs(Pos.X-12842)<132&&FMath::Abs(FMath::Abs(Pos.Y)-318)<126)

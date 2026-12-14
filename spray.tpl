@@ -233,7 +233,7 @@ function initSprayGraphics(){
  sprayRenderer={p,uniform,can,layer,texture}
 }
 function sprayHandPosition(){
- const bones=doorPushPose(),offset=10*12,bind=[2.36,28.084,65.2]
+ const bones=doorPushPose(),offset=28*12,bind=[0,48.76,80.56]
  const hand=[0,1,2].map(row=>bind.reduce((sum,v,j)=>sum+bones[offset+row*4+j]*v,bones[offset+row*4+3]))
  return [X+(hand[0]*sin(heading)+hand[1]*cos(heading))*.01,renderHeight()+hand[2]*.01,Z+(hand[0]*cos(heading)-hand[1]*sin(heading))*.01]
 }

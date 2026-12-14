@@ -480,13 +480,68 @@ for(const s of sectors){
   solid(0x9caab1,side*.18,44.12,4.63,.18,.07,.07)
  }
  for(const u of [3.51,4.65]){
-  mode=42;solid(0xe87316,u,50.12,3.63,.9,2.13,.53)
-  solid(0x173b78,u,50.42,3.68,.78,2.02,.1)
-  solid(0x151f2c,u,50.49,4.63,.65,.95,.07)
-  mode=8;solid(0x367aba,u,50.533,4.74,.51,.7,.018)
-  for(let j=0;j<4;j++)solid(j===3?0xffac20:0x9edbff,u,50.547,5.31-j*.126,.34,.036,.014)
-  mode=42;solid(0x101a22,u,50.51,4.36,.41,.097,.083)
-  solid(0xadb9c4,u+.24,50.53,4.58,.12,.17,.1)
+  const id=s.id*2+Number(u>4),origin=p(u,50.12,3.63)
+  const normal=[sin(s.angle),0,-cos(s.angle)]
+  const at=(x,y,d)=>add(add(origin,mul(tangent,x)),[normal[0]*d,y,normal[2]*d])
+  function block(c,x,y,d,w,h,b,k=550){
+   mode=k
+   cube(c,at(x,y,d),mul(tangent,w),[0,h,0],mul(normal,-b))
+  }
+  function panel(x,y,d,w,h,k,side=0){
+   const start=v.length
+   mode=k
+   for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
+    const pt=side?at(side*.34,y+(.5-b)*h,(a-.5)*w*side):at(x+(a-.5)*w,y+(.5-b)*h,d)
+    v.push(...pt,...(side?mul(tangent,side):normal),a,b,0,k)
+   }
+   const i=start/10
+   idx.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  // Rounded extruded powder-coated shell. Local coordinates in metres.
+  mode=550
+  const rim=[]
+  for(let q=0;q<4;q++)for(let j=0;j<=4;j++){
+   const a=(q+j/4)*PI/2
+   rim.push([(q===0||q===3?.2955:-.2955)+.044*cos(a),(q<2?1.706:.092)+.044*sin(a)])
+  }
+  rim.forEach(([x,y],i)=>{
+   const [a,b]=rim[(i+1)%rim.length]
+   face(0xff6309,at(x,y,-.204),at(a,b,-.204),at(a,b,.16),at(x,y,.16))
+   for(const z of [-.204,.16])face(0xff6309,at(0,.88,z),at(x,y,z),at(a,b,z))
+  })
+  block(0x98989a,0,.024,0,.68,.048,.42)
+  block(0x081d3a,0,.866,.167,.616,1.63,.014)
+  block(0x030711,0,1.193,.179,.536,.888,.014,551)
+  panel(0,1.19,.187,.442,.786,500+id)
+  block(0x425473,0,1.61,.189,.014,.014,.005)
+  block(0x031125,0,.395,.175,.587,.686,.004)
+  block(0x0b2548,0,.395,.179,.58,.68,.004)
+  block(0x96999b,.24,.31,.184,.028,.028,.006)
+  block(0x171820,.24,.31,.188,.005,.014,.003)
+  block(0x060810,0,.623,.186,.32,.084,.01,551)
+  block(0x126bff,0,.637,.192,.204,.008,.003,560+id)
+  block(0xc9c5bd,.228,.77,.193,.112,.14,.026)
+  block(0x333541,.228,.77,.207,.104,.132,.004,551)
+  panel(.228,.77,.21,.096,.114,552)
+  block(0x187eff,.228,.706,.2095,.092,.008,.001,560+id)
+  block(0xfff3d9,0,.617,.115,.174,.003,.144,520+id)
+  const paper=v.length
+  face(white,at(-.087,.6186,.043),at(.087,.6186,.043),at(.087,.6186,.187),at(-.087,.6186,.187))
+  for(let j=0;j<4;j++){
+   v[paper+10*j+6]=j===1||j===2?1:0
+   v[paper+10*j+7]=j<2?0:1
+   v[paper+10*j+8]=0
+  }
+  for(const side of [-1,1]){
+   panel(0,.978,0,.31,.45,553,side)
+   const edge=(z,y)=>at(side*.34,y,z)
+   mode=550
+   face(0x071e3c,edge(-.199,.05),edge(.159,.05),edge(.159,.112),edge(-.199,.508))
+   face(0xffb521,edge(-.199,.535),edge(.159,.139),edge(.159,.159),edge(-.199,.555))
+   for(let j=0;j<5;j++)block(0x251a19,side*.339,1.53+j*.018,-.015,.002,.006,.18)
+  }
+  block(0x10213a,0,.87,-.207,.568,1.51,.006)
+  for(const y of [.23,1.49])for(let i=0;i<5;i++)block(0x030914,0,y+.016*i,-.2095,.38,.006,.001)
  }
  mode=42
  solid(0x7d8b94,1.33,48.16,3.63,.33,1.01,1.1)
@@ -494,7 +549,7 @@ for(const s of sectors){
   const w=s.half-1.13
   solid(0x445667,side*(1.13+w/2),48.17,3.63,w,.94,.18)
  }
- mode=8;solid(0x72e29b,1.33,48.74,4.38,.2,.08,.019)
+ mode=540+s.id;solid(0x72e29b,1.33,48.74,4.38,.2,.08,.019)
  mode=50+s.id;solid(0x557c8a,0,48.14,3.79,2.25,.73,.11)
  const u=s.stewardU,r=46.62
  mode=44
