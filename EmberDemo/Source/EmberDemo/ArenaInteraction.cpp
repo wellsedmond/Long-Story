@@ -13,13 +13,15 @@
 void AEmberPawn::SaveTicket()
 {
  auto* Data=NewObject<UArenaPassSave>();
- Data->State=TicketState;Data->Credits=Credits;Data->Sector=UsedSector;
+ Data->BalanceVersion=2;Data->State=TicketState;Data->Credits=Credits;Data->Sector=UsedSector;
  UGameplayStatics::SaveGameToSlot(Data,TEXT("LongArenaPass"),0);
 }
 void AEmberPawn::InstallTerminals()
 {
  if(auto* Data=Cast<UArenaPassSave>(UGameplayStatics::LoadGameFromSlot(TEXT("LongArenaPass"),0))){
-  TicketState=Data->State;Credits=Data->Credits;UsedSector=Data->Sector;
+  TicketState=Data->State;UsedSector=Data->Sector;
+  if(Data->BalanceVersion==2)Credits=Data->Credits;
+  else SaveTicket();
   if(TicketState){
    PassItem=GetWorld()->SpawnActor<AArenaTicket>();
    if(PassItem){PassItem->SetActorHiddenInGame(true);PassItem->SetOwner(this);PassItem->bUsed=TicketState==2;}

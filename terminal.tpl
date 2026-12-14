@@ -32,15 +32,16 @@ class BP_TicketTerminal {
  }
 }
 let terminals=[],interaction=null,printing=null,kioskSound=null
+const initialCash=30000
 const passKey='long.arena.pass.v1'
 function savePass(){
- try{localStorage.setItem(passKey,JSON.stringify({cash,pass:issuedTicket,sector:sectors.findIndex(s=>s.scanned)}))}catch{}
+ try{localStorage.setItem(passKey,JSON.stringify({pass:issuedTicket,sector:sectors.findIndex(s=>s.scanned)}))}catch{}
 }
 function loadPass(){
  try{
   const data=JSON.parse(localStorage.getItem(passKey))
-  if(!data||!Number.isInteger(data.cash)||data.cash<0||data.cash>1000)return
-  cash=data.cash;issuedTicket=data.pass===true
+  if(!data)return
+  issuedTicket=data.pass===true
   if(!issuedTicket&&sectors[data.sector])sectors[data.sector].scanned=true
  }catch{}
 }

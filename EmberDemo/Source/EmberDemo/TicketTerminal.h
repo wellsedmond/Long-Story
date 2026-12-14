@@ -26,7 +26,8 @@ class EMBERDEMO_API UArenaPassSave : public USaveGame
 {
  GENERATED_BODY()
 public:
- UPROPERTY() int32 Credits=1000;
+ UPROPERTY() int32 Credits=30000;
+ UPROPERTY() int32 BalanceVersion=0;
  UPROPERTY() int32 State=0;
  UPROPERTY() int32 Sector=INDEX_NONE;
 };

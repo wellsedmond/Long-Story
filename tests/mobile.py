@@ -109,7 +109,7 @@ with sync_playwright() as pw:
     js('advance(20)')  # Let the previous button's press animation finish.
     page.touchscreen.tap(390,109)
     js('advance(190)')
-    assert js('issuedTicket && cash===500')
+    assert js('issuedTicket && cash===29500')
     tap('touchClose')
     js('advance(105)')
     js('const site=merchSites[3];X=site[0]-site[2];Z=site[1]-site[3];advance(2)')

@@ -24,6 +24,12 @@ with sync_playwright() as pw:
     page.goto(f'http://127.0.0.1:{server.server_port}/Dragons-101.html#terminal', timeout=150000)
     js = page.evaluate
     js('''async()=>{await terminalArt.decode();window.advance=n=>{for(let i=0;i<n;i++)tick(.01)};advance(2)}''')
+    assert js("cash===30000")
+    js("localStorage.setItem(passKey,JSON.stringify({cash:500,pass:true,sector:-1}));loadPass()")
+    assert js("cash===30000 && issuedTicket")
+    js("cash=800;savePass();loadPass()")
+    assert js("cash===800 && issuedTicket")
+    js("localStorage.removeItem(passKey);issuedTicket=false;cash=initialCash")
     assert js("sectorInteraction()?.hint")=='[E] — Воспользоваться терминалом'
     assert js("terminalDate(new Date('2026-12-14T09:24:00Z'))")==['17:24','Пн, 14 дек 2026']
     assert js("terminalDate(new Date('2026-12-14T16:00:00Z'))")==['00:00','Вт, 15 дек 2026']
@@ -64,7 +70,7 @@ with sync_playwright() as pw:
     popup.value.wait_for_load_state()
     assert urls==['https://tickets.hc-dragons.com/']
     popup.value.close()
-    assert js('cash===1000&&!issuedTicket&&interaction.t===1')
+    assert js('cash===30000&&!issuedTicket&&interaction.t===1')
     page.keyboard.press('e')
     js('advance(105)')
     assert js('interaction===null')
@@ -82,15 +88,15 @@ with sync_playwright() as pw:
     page.screenshot(path='/tmp/long-printer.png',timeout=120000)
     page.keyboard.press('Escape')
     js('advance(110)')
-    assert js('!interaction&&issuedTicket&&cash===500&&!printing')
+    assert js('!interaction&&issuedTicket&&cash===29500&&!printing')
     js('action();advance(101)')
     page.mouse.click(425,245)
-    assert js('!printing&&issuedTicket&&cash===500')
+    assert js('!printing&&issuedTicket&&cash===29500')
     page.keyboard.press('e')
     js('advance(110);reset(3);entered=true;Y=3.63;X=0;Z=95.1;action();advance(50)')
     assert js('!issuedTicket&&sectors[0].scanned&&sectors[0].open===1&&!lobbyBlocked(0,Y,95.86)')
     js('scanPass(sectors[1])')
-    assert js('!sectors[1].scanned&&cash===500')
+    assert js('!sectors[1].scanned&&cash===29500')
     js("yaw=0;keys.KeyW=1;advance(50);keys={}")
     assert js("sectorInteraction()?.kind==='check'")
     # Steer around pedestrians without disabling the existing crowd collision.
@@ -109,12 +115,14 @@ with sync_playwright() as pw:
     assert js("interaction?.m.id===1")
     page.mouse.click(425,245)
     js("advance(190);draw()")
-    assert js("issuedTicket&&cash===500&&interaction.success&&!printing")
+    assert js("issuedTicket&&cash===29000&&interaction.success&&!printing")
     page.screenshot(path='/tmp/long-success.png',timeout=120000)
     page.keyboard.press('Escape')
     js("advance(105)")
     assert js("!interaction&&!document.body.classList.contains('kiosk')&&g.getError()===0")
     assert not errors,errors
+    page.reload(timeout=150000)
+    assert js("cash===30000 && issuedTicket")
     browser.close()
 server.shutdown()
 print('PASS: 16 kiosks, clock, input, external URL, print, save, scan and single use')

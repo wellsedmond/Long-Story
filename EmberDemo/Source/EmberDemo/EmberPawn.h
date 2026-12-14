@@ -89,7 +89,7 @@ private:
  void SaveTicket();
  ATicketTerminal* NearbyMachine() const;
  AArenaTurnstile* NearbyLane() const;
- int32 TicketState=0,Credits=1000;
+ int32 TicketState=0,Credits=30000;
  float ScanT=0,WalkTime=0,RollTime=0,MessageT=0;
  double FallHeight=0;
  FString Feedback;
