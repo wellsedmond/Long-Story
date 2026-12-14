@@ -276,7 +276,7 @@ function makeCrowdPath(npc){
    }
    if(npc.lane===1)for(const [x,z] of merchSites){
     const t=a-Math.atan2(x/1.22,144-z)
-    r-=1.62*(1-clamp((abs(Math.atan2(sin(t),cos(t)))-.046)/.071,0,1))
+    r-=1.62*(1-clamp((abs(Math.atan2(sin(t),cos(t)))-.054)/.071,0,1))
    }
    points.push([sin(a)*r*1.22,3.632,144-cos(a)*r])
   }else if(npc.zone==='bowl'){
@@ -708,8 +708,15 @@ if(location.hash==='#mascot'){
 if(location.hash==='#merch'){
  reset(3);entered=true;opened=true;gate=1
  const [x,z,nx,nz]=merchSites[3]
- X=x-2.12*nx-1.97*nz;Z=z-2.12*nz+1.97*nx
+ X=x-2.12*nx-1.45*nz;Z=z-2.12*nz+1.45*nx
  Y=cameraY=3.63;yaw=heading=Math.atan2(nx,nz)+.045;pitch=.115;dist=boom=2.62
+ el('info').classList.remove('tutorial')
+}
+if(location.hash==='#shop'){
+ reset(3);entered=true;opened=true;gate=1
+ const m=shopMachines[3]
+ ;[X,Y,Z]=m.point(1.25,0)
+ cameraY=Y;yaw=heading=-m.angle;pitch=.12;dist=boom=2.2
  el('info').classList.remove('tutorial')
 }
 if(location.hash==='#food'){

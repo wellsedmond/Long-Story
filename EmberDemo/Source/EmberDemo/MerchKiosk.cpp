@@ -1,5 +1,7 @@
 #include "MerchKiosk.h"
 #include "CoreMinimal.h"
+#include "TicketTerminal.h"
+#include "Engine/World.h"
 #include "Components/BoxComponent.h"
 #include "Engine/Texture2D.h"
 #include "GameFramework/Actor.h"
@@ -12,7 +14,7 @@
 
 namespace LongMerch
 {
-void Install(UProceduralMeshComponent* Park, UMaterialInterface* VertexMaterial)
+void Install(UProceduralMeshComponent* Park, UMaterialInterface* VertexMaterial, TArray<TObjectPtr<ATicketTerminal>>& Terminals)
 {
     const FString Root = FPaths::ProjectContentDir() / TEXT("EmberData");
     TArray<uint8> MeshBytes, Poses;
@@ -101,8 +103,17 @@ void Install(UProceduralMeshComponent* Park, UMaterialInterface* VertexMaterial)
             Box->SetCollisionProfileName(TEXT("BlockAll"));
             Box->RegisterComponent();
         };
-        Block(FVector(73.5,0,114),FVector(76.5,138,114));
-        Block(FVector(-9.5,-157,70),FVector(17,28,70));
+        Block(FVector(73.5,0,114)*1.1,FVector(76.5,138,114)*1.1);
+        Block(FVector(-9.5,-157,70)*1.1,FVector(17,28,70)*1.1);
+        const FVector Center=Shop->GetComponentTransform().TransformPosition(FVector(30,210,87.5));
+        const FTransform Pose((-Shop->GetForwardVector()).Rotation(),Center);
+        if (auto* Machine=Owner->GetWorld()->SpawnActorDeferred<ATicketTerminal>(
+            ATicketTerminal::StaticClass(),Pose,Owner,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+        {
+            Machine->bShop=true;
+            Machine->FinishSpawning(Pose);
+            Terminals.Add(Machine);
+        }
     }
 }
 }

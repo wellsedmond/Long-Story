@@ -60,12 +60,19 @@ private:
  UFUNCTION() void BuyMatch();
 };
 
+UCLASS()
+class EMBERDEMO_API UMerchTerminalWidget : public UArenaTerminalWidget
+{
+ GENERATED_BODY()
+};
+
 UCLASS(Blueprintable)
 class EMBERDEMO_API ATicketTerminal : public AActor
 {
  GENERATED_BODY()
 public:
  ATicketTerminal();
+ bool bShop=false;
  virtual void BeginPlay() override;
  virtual void Tick(float Dt) override;
  UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> CameraInteractionPoint;

@@ -54,7 +54,7 @@ function scanPass(s){
 function nearbyMachine(){
  if(!entered||inBowl||abs(Y-3.63)>.18||!ground||roll||vault||climbing)return null
  let nearest=null,best=1.5
- for(const m of terminals){
+ for(const m of terminals.concat(shopMachines)){
   const [u,d]=m.local(X,Z),distance=hypot(u,d-.187)
   if(d>.21&&abs(u)<.57&&distance<best){nearest=m;best=distance}
  }
@@ -106,9 +106,17 @@ function stepMachine(dt){
  return true
 }
 function screenDistance(){return .86*max(1,.5625*innerHeight/innerWidth)}
+const shopTilt=.103454
+function shopDistance(){return .78*max(1,.414/.704*innerHeight/innerWidth)}
 function screenButton(e){
  const a=interaction
- if(!a||a.t<1||a.leaving||a.success||printing)return 0
+ if(!a||a.t<1||a.leaving||a.success)return 0
+ if(a.m.shop){
+  const k=innerHeight*.99/shopDistance()
+  const x=(e.clientX-innerWidth/2)/(.414*k),y=(e.clientY-innerHeight/2)/(.704*k)-.414
+  return hypot(max(0,abs(x)*360-142),max(0,abs(y)*640-17))<=11?3:0
+ }
+ if(printing)return 0
  const scale=innerHeight*.99/screenDistance()
  const x=.5+(e.clientX-innerWidth/2)/(.442*scale)
  const y=.5+(e.clientY-innerHeight/2)/(.786*scale)
@@ -119,6 +127,7 @@ function pressMachine(e){
  if(!b||a.press>0||e.button!==0)return
  a.press=.16;a.hover=b;a.error=''
  kioskBeep(740,.08)
+ if(b===3){window.open('https://shop.hc-dragons.com/','_blank','noopener,noreferrer');return}
  if(b===2){window.open('https://tickets.hc-dragons.com/','_blank','noopener,noreferrer');return}
  if(issuedTicket||sectors.some(s=>s.scanned)||cash<500){
   a.error=issuedTicket?'Билет уже в инвентаре':cash<500?'Недостаточно средств':'Проход уже открыт'
@@ -132,12 +141,12 @@ function pressMachine(e){
 function machineCamera(eye,front,right,up){
  const a=interaction,m=a.m,t=a.t
  const tilt=printing?.m===m?.32*Math.sin(PI*clamp((printing.time-.55)/1.25,0,1))**2:0
- const target=m.point(.187+screenDistance(),1.19-tilt)
+ const target=m.shop?m.point(.1773+shopDistance()*cos(shopTilt),1.2742+shopDistance()*sin(shopTilt)):m.point(.187+screenDistance(),1.19-tilt)
  const pivot=[X,Y+1.47,Z]
  const lerp=(p,q,k)=>p.map((x,i)=>x+(q[i]-x)*k)
  const dir=-m.angle-yaw
  const yaw2=yaw+Math.atan2(sin(dir),cos(dir))*smoothKiosk((t-.18)/.77)
- const pitch2=pitch*(1-smoothKiosk(t/.85))+tilt*.62
+ const pitch2=pitch*(1-smoothKiosk(t/.85))+tilt*.62+(m.shop?shopTilt*smoothKiosk((t-.57)/.43):0)
  const from=lerp(eye,pivot,smoothKiosk(t/.57))
  return [lerp(from,target,smoothKiosk((t-.57)/.43)),
   [sin(yaw2)*cos(pitch2),-sin(pitch2),cos(yaw2)*cos(pitch2)],
@@ -167,7 +176,7 @@ function paintMachines(){
    if(terminalArt.naturalWidth)pen.drawImage(terminalArt,0,0,540,960)
    pen.textAlign='right';pen.fillStyle='white';pen.font='italic bold 36px Arial'
    pen.fillText(time,500,83);pen.font='italic 19px Arial';pen.fillText(date,500,115)
-   if(i&&a){
+   if(i&&a&&!a.m.shop){
     pen.textAlign='center'
     if((busy&&printing.time>.16)||a.success){
      if(busy)pen.globalAlpha=smoothKiosk((printing.time-.16)/.18)

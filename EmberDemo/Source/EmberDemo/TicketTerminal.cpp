@@ -110,8 +110,10 @@ TSharedRef<SWidget> UArenaTerminalWidget::RebuildWidget()
   auto* Root=WidgetTree->ConstructWidget<UCanvasPanel>();
   WidgetTree->RootWidget=Root;
   auto* Art=WidgetTree->ConstructWidget<UImage>();
-  static TWeakObjectPtr<UTexture2D> Plate;
-  if(!Plate.IsValid())Plate=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("EmberData/Terminal.png"));
+  const bool bShop=IsA<UMerchTerminalWidget>();
+  static TWeakObjectPtr<UTexture2D> TicketArt,ShopArt;
+  auto& Plate=bShop?ShopArt:TicketArt;
+  if(!Plate.IsValid())Plate=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/(bShop?TEXT("EmberData/Shop.jpg"):TEXT("EmberData/Terminal.png")));
   Art->SetBrushFromTexture(Plate.Get());
   Place(Root,Art,0,0,540,960);
   auto Label=[&](float X,float Y,float W,float H,int32 Size){
@@ -122,8 +124,8 @@ TSharedRef<SWidget> UArenaTerminalWidget::RebuildWidget()
    Text->SetVisibility(ESlateVisibility::HitTestInvisible);
    return Text;
   };
-  TimeLabel=Label(309,44,190,53,28);
-  DateLabel=Label(309,96,190,36,14);
+  TimeLabel=bShop?Label(245,31,54,30,12):Label(309,44,190,53,28);
+  DateLabel=bShop?Label(299,31,143,30,12):Label(309,96,190,36,14);
   TimeLabel->SetJustification(ETextJustify::Right);
   DateLabel->SetJustification(ETextJustify::Right);
   auto Button=[&](float Y,float H){
@@ -137,6 +139,12 @@ TSharedRef<SWidget> UArenaTerminalWidget::RebuildWidget()
    B->SetStyle(Style);
    return B;
   };
+  if(bShop){
+   Arena=Button(836,84);
+   Arena->OnClicked.AddDynamic(this,&UArenaTerminalWidget::BuyMatch);
+   Refresh();
+   return Super::RebuildWidget();
+  }
   Arena=Button(276,139); Match=Button(449,129);
   Arena->OnClicked.AddDynamic(this,&UArenaTerminalWidget::BuyArena);
   Match->OnClicked.AddDynamic(this,&UArenaTerminalWidget::BuyMatch);
@@ -157,6 +165,7 @@ void UArenaTerminalWidget::Refresh()
  static const TCHAR* Months[]={TEXT("янв"),TEXT("фев"),TEXT("мар"),TEXT("апр"),TEXT("май"),TEXT("июн"),TEXT("июл"),TEXT("авг"),TEXT("сен"),TEXT("окт"),TEXT("ноя"),TEXT("дек")};
  TimeLabel->SetText(FText::FromString(Now.ToString(TEXT("%H:%M"))));
  DateLabel->SetText(FText::FromString(FString::Printf(TEXT("%s, %d %s %d"),Days[int32(Now.GetDayOfWeek())],Now.GetDay(),Months[Now.GetMonth()-1],Now.GetYear())));
+ if(IsA<UMerchTerminalWidget>())return;
  const FString Msg=Terminal.IsValid()?Terminal->Message:FString();
  const bool Busy=!Msg.IsEmpty();
  if(auto* Cover=WidgetTree->FindWidget(TEXT("StatusCover")))Cover->SetVisibility(Busy?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
@@ -201,6 +210,16 @@ ATicketTerminal::ATicketTerminal()
 void ATicketTerminal::BeginPlay()
 {
  Super::BeginPlay();
+ if(bShop){
+  // The actual cabinet is part of Merch.mesh. Align UMG with the tilted GLB screen.
+  Display->SetWidgetClass(UMerchTerminalWidget::StaticClass());
+  Display->SetRelativeScale3D(FVector(1.,41.4/540.,70.4/960.));
+  Display->SetRelativeLocationAndRotation(FVector(18.05,5.8,39.42),FRotator(5.93,0,0));
+  CameraInteractionPoint->SetRelativeLocationAndRotation(FVector(90.65,5.8,46.96),FRotator(-5.93,180,0));
+  LED->SetVisibility(false);
+  Display->InitWidget();Refresh();
+  return;
+ }
  Display->SetWidgetClass(ArenaClass<UArenaTerminalWidget>(TEXT("WBP_TicketTerminal")));
  Display->InitWidget();Refresh();
  TArray<uint8> Data;
@@ -246,6 +265,7 @@ void ATicketTerminal::Tap(bool bMatch)
  if(!Hero||Hero->ActiveTerminal!=this||Hero->TerminalBlend<1||Hero->LeavingTerminal||GetWorld()->GetTimeSeconds()<NextTap||Paper)return;
  NextTap=GetWorld()->GetTimeSeconds()+.16;
  Tone(this,810,.09);
+ if(bShop){FPlatformProcess::LaunchURL(TEXT("https://shop.hc-dragons.com/"),nullptr,nullptr);return;}
  if(bMatch){FPlatformProcess::LaunchURL(TEXT("https://tickets.hc-dragons.com/"),nullptr,nullptr);return;}
  if(Hero->TicketState||Hero->Credits<500||Hero->PendingTicket){
   Message=Hero->TicketState?TEXT("Билет уже выдан"):Hero->PendingTicket?TEXT("Билет уже печатается"):TEXT("Недостаточно средств");

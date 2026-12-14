@@ -1,11 +1,34 @@
 // Local axes are customer's right, height and distance out from the counter.
 const merchSites=MERCH_SITES
+// The display centre is 58 mm left of the cabinet centre.
+const shopMachines=merchSites.map(([x,z,nx,nz],i)=>{
+ const m=Object.create(BP_TicketTerminal.prototype)
+ return Object.assign(m,{shop:true,id:-1-i,tx:nz,tz:-nx,angle:Math.atan2(-nx,nz),
+  x:x+2.042*nz+.30*nx,z:z-2.042*nx+.30*nz})
+})
+const shopArt=new Image(),shopTex=g.createTexture()
+shopArt.src='data:image/jpeg;base64,SHOP_IMAGE'
+const shopPanel=document.createElement('canvas'),shopPen=shopPanel.getContext('2d')
+shopPanel.width=1080;shopPanel.height=1920
+let shopStamp=''
+function paintShop(){
+ const [time,date]=terminalDate(new Date()),stamp=time+date+shopArt.naturalWidth
+ if(stamp===shopStamp)return
+ shopStamp=stamp
+ if(shopArt.naturalWidth)shopPen.drawImage(shopArt,0,0,1080,1920)
+ shopPen.fillStyle='white';shopPen.font='34px Arial';shopPen.textAlign='center'
+ shopPen.fillText(time+'  |  '+date,693,101,378)
+ g.activeTexture(g.TEXTURE12);g.bindTexture(g.TEXTURE_2D,shopTex)
+ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,shopPanel)
+ g.generateMipmap(g.TEXTURE_2D);g.activeTexture(g.TEXTURE1)
+}
 function merchBlocks(x,y,z,pad){
- if(y>5.92+pad)return false
+ if(y>6.15+pad)return false
  return merchSites.some(([cx,cz,nx,nz])=>{
   const u=(x-cx)*nz-(z-cz)*nx,d=(x-cx)*nx+(z-cz)*nz
-  return abs(u)<1.38+pad&&d>-.03-pad&&d<1.50+pad||
-    abs(u+1.57)<.28+pad&&abs(d+.095)<.17+pad&&y<5.05+pad
+  return abs(u)<1.518+pad&&d>-.033-pad&&d<1.65+pad||
+    abs(u-2.10)<.34+pad&&abs(d-.30)<.22+pad&&y<5.64+pad||
+    abs(u+1.727)<.308+pad&&abs(d+.1045)<.187+pad&&y<5.192+pad
  })
 }
 const merchProgram=program(`
@@ -27,13 +50,20 @@ void main(){
  gl_Position=vec4(scale*vec2(dot(d,rightV),dot(d,upV)),z*1.00045-.14003,z);
  localP=p;N=normalKind.xyz/127.;kind=normalKind.w;st=uv;tint=fallback;
 }`,`
-uniform sampler2D atlas;
+uniform sampler2D atlas,shopScreen;
+uniform float highlight;
 uniform bool ready;
 in vec3 localP,N,tint;
 in vec2 st;
 flat in float kind;
 out vec4 color;
 void main(){
+ if(kind==4.){
+  vec3 art=texture(shopScreen,st).rgb;
+  vec2 q=abs((st-vec2(.5,.914))*vec2(360.,640.))-vec2(142.,17.);
+  float mask=1.-smoothstep(9.,11.,length(max(q,vec2(0.))));
+  color=vec4(art+highlight*mask*vec3(1.,.72,.1),1.);return;
+ }
  vec3 n=normalize(N);
  vec3 c=ready?texture(atlas,st).rgb:tint;
  float light=.82+.19*abs(dot(n,normalize(vec3(-.25,.78,.85))));
@@ -68,8 +98,12 @@ function drawMerch(eye,front,right,up,scale){
  for(const site of merchSites){
   const dx=site[0]-eye[0],dz=site[1]-eye[2]
   if(dx*dx+dz*dz>32*32||dx*front[0]+dz*front[2]<-2.8)continue
+  paintShop()
   const p=merchProgram
   g.useProgram(p)
+  g.uniform1i(loc('shopScreen',p),12)
+  const a=interaction
+  g.uniform1f(loc('highlight',p),a?.m===shopMachines[merchSites.indexOf(site)]&&a.hover?(a.press>0?.34:.16):0)
   for(const [name,v] of Object.entries({eye,front,rightV:right,upV:up}))g.uniform3fv(loc(name,p),v)
   g.uniform2fv(loc('scale',p),scale);g.uniform4fv(loc('site',p),site)
   g.uniform1i(loc('atlas',p),11);g.uniform1i(loc('ready',p),merchReady)

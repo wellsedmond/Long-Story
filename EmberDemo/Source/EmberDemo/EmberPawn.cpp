@@ -300,7 +300,7 @@ void AEmberPawn::MakePark()
  if(!Site)return;
  auto* Park=NewObject<UProceduralMeshComponent>(Site);
  Site->SetRootComponent(Park);Park->SetCollisionEnabled(ECollisionEnabled::NoCollision);Park->RegisterComponent();
- LongMerch::Install(Park,Body->GetMaterial(0));
+ LongMerch::Install(Park,Body->GetMaterial(0),Terminals);
  auto MakeBox=[Site](FVector Pos,FVector Half){
   auto* B=NewObject<UBoxComponent>(Site);
   B->SetupAttachment(Site->GetRootComponent());B->SetRelativeLocation(Pos);

@@ -3,11 +3,23 @@ const fs=require('fs');let page=fs.readFileSync('web.tpl','utf8')+fs.readFileSyn
 const merchSites=Array.from({length:4},(_,i)=>{
  const a=i*Math.PI/2+Math.PI/4-.148
  const nx=Math.sin(a)/1.22,nz=-Math.cos(a),r=Math.hypot(nx,nz)
- return [54.5*1.22*Math.sin(a),144-54.5*Math.cos(a),nx/r,nz/r]
+ // Fit both rear corners to the inside of the window frames (56.67 m,
+ // 6 cm half-post plus a small allowance for the polygonal wall).
+ const x=54.5*1.22*Math.sin(a),z=-54.5*Math.cos(a)
+ const normalX=nx/r,normalZ=nz/r
+ const reach=u=>{
+  const px=(x+u*normalZ)/1.22,pz=z-u*normalX
+  const dx=normalX/1.22,dz=normalZ
+  const A=dx*dx+dz*dz,B=px*dx+pz*dz,C=px*px+pz*pz-56.60**2
+  return (-B+Math.sqrt(B*B-A*C))/A
+ }
+ const shift=Math.min(reach(-1.518),reach(1.518))-1.65
+ return [x+shift*normalX,144+z+shift*normalZ,normalX,normalZ]
 })
 const merchDir='EmberDemo/Content/EmberData/'
 fs.writeFileSync(merchDir+'Merch.sites',Buffer.from(new Float32Array(merchSites.flat()).buffer))
 page=page.replace('MERCH_SITES',JSON.stringify(merchSites))
+ .replace('SHOP_IMAGE',fs.readFileSync(merchDir+'Shop.jpg').toString('base64'))
  .replace('MERCH_MESH',fs.readFileSync(merchDir+'Merch.mesh').toString('base64'))
  .replace('MERCH_ATLAS',fs.readFileSync(merchDir+'Merch.jpg').toString('base64'))
 page=page.replace('KIOSK_STOCK',fs.readFileSync('EmberDemo/Content/EmberData/TerminalStock.png').toString('base64'))

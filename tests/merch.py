@@ -25,9 +25,13 @@ with sync_playwright() as pw:
     assert js("""()=>{
         if(merchSites.length!==4)return false
         for(const [x,z,nx,nz] of merchSites){
+            for(const u of [-1.518,1.518]){
+                const radius=foyerRadius(x+u*nz+1.65*nx,z-u*nx+1.65*nz)
+                if(radius<56.575||radius>56.601)return false
+            }
             const blocked=(u,d,camera=false)=>lobbyBlocked(x+u*nz+d*nx,4.35,z-u*nx+d*nz,camera)
             if(!blocked(.8,.3)||!blocked(-1.57,-.095)||!blocked(0,.1,true))return false
-            if(blocked(0,-.8)||blocked(2.1,0)||blocked(-2.5,0))return false
+            if(blocked(0,-.8)||!blocked(2.1,.3)||blocked(2.1,-.8)||blocked(-2.5,0))return false
         }
         for(const npc of visitors.filter(n=>n.zone==='foyer'))
             for(const [x,y,z] of npc.route.points)if(merchBlocks(x,y,z,.29))return false
