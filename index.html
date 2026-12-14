@@ -2773,15 +2773,16 @@ class BP_TicketTerminal {
  }
 }
 let terminals=[],interaction=null,printing=null,kioskSound=null
+const initialCash=30000
 const passKey='long.arena.pass.v1'
 function savePass(){
- try{localStorage.setItem(passKey,JSON.stringify({cash,pass:issuedTicket,sector:sectors.findIndex(s=>s.scanned)}))}catch{}
+ try{localStorage.setItem(passKey,JSON.stringify({pass:issuedTicket,sector:sectors.findIndex(s=>s.scanned)}))}catch{}
 }
 function loadPass(){
  try{
   const data=JSON.parse(localStorage.getItem(passKey))
-  if(!data||!Number.isInteger(data.cash)||data.cash<0||data.cash>1000)return
-  cash=data.cash;issuedTicket=data.pass===true
+  if(!data)return
+  issuedTicket=data.pass===true
   if(!issuedTicket&&sectors[data.sector])sectors[data.sector].scanned=true
  }catch{}
 }
@@ -3101,7 +3102,7 @@ function drawMerch(eye,front,right,up,scale){
  }
 }
 let X=0,Y=0,Z=-22,yaw=0,pitch=.045,heading=0,dist=3.35,phase=0,prev=-1,vy=0,ground=true,climbing=false,opened=false,gate=0,drag=false,keys={},jump=false,help=true
-let ticket=0,cash=1000,notice='',hold=0,roll=0,clock=0,fallPeak=0,drop=0
+let ticket=0,cash=initialCash,notice='',hold=0,roll=0,clock=0,fallPeak=0,drop=0
 const sectors=foyerLayout()
 terminals=sectors.flatMap(s=>[0,1].map(i=>new BP_TicketTerminal(s,i)))
 const foyerRadius=(x,z)=>hypot(x/1.22,z-144)
@@ -3306,7 +3307,7 @@ function action(){
 }
 let dxVisual=0,inspect=false
 let cameraY=0,boom=3.35
-function reset(k){printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=issuedTicket=false;for(const s of sectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;cash=1000;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={};loadPass()}
+function reset(k){printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=issuedTicket=false;for(const s of sectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={};loadPass()}
 function near(){return abs(Z-84)<3.6&&abs(X)<2.9}
 onkeydown=e=>{
  if(interaction){
