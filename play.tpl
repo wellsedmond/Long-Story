@@ -83,7 +83,7 @@ function handleFoodKey(code){
  const match=/^Digit([1-3])$/.exec(code)
  if(match){
   const [name,price]=menu[Number(match[1])-1]
-  if(cash>=price){cash-=price;savePass();tell(name+' · Куплено за '+price+' ₽')}
+  if(cash>=price){cash-=price;tell(name+' · Куплено за '+price+' ₽')}
   else tell('Недостаточно средств')
   orderMenu=false
  }
@@ -204,7 +204,7 @@ function action(){
 }
 let dxVisual=0,inspect=false
 let cameraY=0,boom=3.35
-function reset(k){printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=issuedTicket=false;for(const s of sectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={};loadPass()}
+function reset(k){printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=false;for(const s of sectors){s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={}}
 function near(){return abs(Z-84)<3.6&&abs(X)<2.9}
 onkeydown=e=>{
  if(interaction){
@@ -508,7 +508,6 @@ function tick(dt){
   if(r>49.72||abs(u)>s.half+.09){
    s.exitPass=false
    for(const gate of sectors){gate.scanned=false;gate.cleared=false}
-   savePass()
   }
  }
  }
@@ -705,7 +704,6 @@ if(location.hash==='#spray'){
  heading=yaw=-a;pitch=.12;itemCan=true
  el('info').classList.remove('tutorial')
 }
-loadPass()
 if(location.hash==='#terminal'){
  reset(3);entered=true;opened=true;gate=1;[X,Y,Z]=terminals[0].point(1.34,0);cameraY=Y;yaw=heading=-terminals[0].angle;pitch=.12
  el('info').classList.remove('tutorial')

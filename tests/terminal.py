@@ -25,11 +25,6 @@ with sync_playwright() as pw:
     js = page.evaluate
     js('''async()=>{await terminalArt.decode();window.advance=n=>{for(let i=0;i<n;i++)tick(.01)};advance(2)}''')
     assert js("cash===30000")
-    js("localStorage.setItem(passKey,JSON.stringify({cash:500,pass:true,sector:-1}));loadPass()")
-    assert js("cash===30000 && issuedTicket")
-    js("cash=800;savePass();loadPass()")
-    assert js("cash===800 && issuedTicket")
-    js("localStorage.removeItem(passKey);issuedTicket=false;cash=initialCash")
     assert js("sectorInteraction()?.hint")=='[E] — Воспользоваться терминалом'
     assert js("terminalDate(new Date('2026-12-14T09:24:00Z'))")==['17:24','Пн, 14 дек 2026']
     assert js("terminalDate(new Date('2026-12-14T16:00:00Z'))")==['00:00','Вт, 15 дек 2026']
@@ -111,7 +106,7 @@ with sync_playwright() as pw:
     }""")
     assert js('inBowl&&ticket===2&&sectors[0].cleared')
     # Also complete a purchase without leaving the display.
-    js("localStorage.removeItem(passKey);reset(3);entered=true;Y=cameraY=3.63;[X,Y,Z]=terminals[1].point(1.34,0);action();advance(101)")
+    js("sectors[0].scanned=false;reset(3);entered=true;Y=cameraY=3.63;[X,Y,Z]=terminals[1].point(1.34,0);action();advance(101)")
     assert js("interaction?.m.id===1")
     page.mouse.click(425,245)
     js("advance(190);draw()")
@@ -121,8 +116,15 @@ with sync_playwright() as pw:
     js("advance(105)")
     assert js("!interaction&&!document.body.classList.contains('kiosk')&&g.getError()===0")
     assert not errors,errors
+    js("scanPass(sectors[0]);advance(60)")
+    assert js("sectors[0].open===1")
+    js("localStorage.setItem('long.arena.pass.v1', JSON.stringify({pass:false,sector:0,cash:0}))")
     page.reload(timeout=150000)
-    assert js("cash===30000 && issuedTicket")
+    js("for(let i=0;i<100;i++)tick(.01)")
+    assert js("cash===30000 && !issuedTicket && sectors.every(s=>!s.scanned&&!s.open&&!s.exitPass)")
+    assert js("localStorage.getItem('long.arena.pass.v1')===null")
+    js("X=0;Z=95.1;action()")
+    assert js("lobbyBlocked(0,Y,95.86)&&notice==='Необходим билет для прохода'")
     browser.close()
 server.shutdown()
-print('PASS: 16 kiosks, clock, input, external URL, print, save, scan and single use')
+print('PASS: 16 kiosks, clock, input, external URL, print, scan, single use and reload reset')

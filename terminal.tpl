@@ -33,18 +33,8 @@ class BP_TicketTerminal {
 }
 let terminals=[],interaction=null,printing=null,kioskSound=null
 const initialCash=30000
-const passKey='long.arena.pass.v1'
-function savePass(){
- try{localStorage.setItem(passKey,JSON.stringify({pass:issuedTicket,sector:sectors.findIndex(s=>s.scanned)}))}catch{}
-}
-function loadPass(){
- try{
-  const data=JSON.parse(localStorage.getItem(passKey))
-  if(!data)return
-  issuedTicket=data.pass===true
-  if(!issuedTicket&&sectors[data.sector])sectors[data.sector].scanned=true
- }catch{}
-}
+// Passes and turnstiles live only for this page load. Retire the old save.
+try{localStorage.removeItem('long.arena.pass.v1')}catch{}
 function kioskBeep(hz,duration=.11,delay=0,wave='sine'){
  try{
   const a=kioskSound??=new AudioContext()
@@ -62,7 +52,7 @@ function scanPass(s){
   tell('Необходим билет для прохода');return
  }
  issuedTicket=false;s.scanned=true;s.denied=0
- savePass();kioskBeep(870);kioskBeep(1320,.18,.1);tell('Билет принят · Проход открыт')
+ kioskBeep(870);kioskBeep(1320,.18,.1);tell('Билет принят · Проход открыт')
 }
 function nearbyMachine(){
  if(!entered||inBowl||abs(Y-3.63)>.18||!ground||roll||vault||climbing)return null
@@ -92,7 +82,7 @@ function stepMachine(dt){
  if(printing){
   printing.time+=dt
   if(printing.time>=1.8){
-   issuedTicket=true;cash-=500;savePass()
+   issuedTicket=true;cash-=500
    kioskBeep(960,.15);kioskBeep(1440,.25,.12)
    if(interaction?.m===printing.m&&!interaction.leaving)interaction.success=true
    else tell('Билет получен! Пройдите через турникет.')
