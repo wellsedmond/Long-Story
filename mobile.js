@@ -100,7 +100,8 @@ const mobile=(()=>{
  function move(f,t){
   if(f.role==='stick'){
    const x=t.clientX-f.x,y=f.y-t.clientY,r=hypot(x,y)
-   const strength=clamp((r/f.radius-.08)/.92,0,1)
+   // Ignore small thumb drift and soften partial travel without limiting sprint.
+   const strength=clamp((r/f.radius-.12)/.88,0,1)**1.35
    if(strength&&!axis.x&&!axis.y){stickYaw=yaw;followDelay=0}
    axis.x=x*strength/(r||1);axis.y=y*strength/(r||1)
    knob.style.transform='translate('+axis.x*f.radius+'px,'+(-axis.y*f.radius)+'px)'
