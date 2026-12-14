@@ -1,4 +1,8 @@
-# Shanghai Dragons • Сектор 101
+# Long
+
+Рабочее название новой игры — **Long**. Проект основан на [Upyr-3D-UE5](https://github.com/wellsedmond/Upyr-3D-UE5). Ниже сохранена документация исходной версии.
+
+## Shanghai Dragons • Сектор 101
 
 ## Раздевалка
 
