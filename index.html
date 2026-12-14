@@ -44,6 +44,11 @@
 </div>
 <style>
 #touchHUD,[hidden]{display:none}
+.touch #world,.touch #touchHUD{
+ position:fixed;inset:0 auto auto 0;
+ width:var(--view-width,100vw);height:var(--view-height,100dvh)
+}
+.touch #touchHUD{padding-bottom:max(env(safe-area-inset-top),env(safe-area-inset-bottom),0px)}
 body.touch,body.touch *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body.touch{overscroll-behavior:none}
 .touch #info,.touch .item-help{display:none}
@@ -2854,23 +2859,27 @@ function stepMachine(dt){
  return true
 }
 const panelTilt=.103454
-function screenDistance(){return .78*max(1,.414/.704*innerHeight/innerWidth)}
+function screenDistance(){
+ const h=canvas.clientHeight,w=canvas.clientWidth
+ const usable=mobile.enabled?max(h*.6,h-2*mobile.inset):h
+ return .78*max(h/usable,.414/.704*h/w)
+}
 function screenButton(e){
  const a=interaction
  if(!a||a.t<1||a.leaving||a.success)return 0
- const k=innerHeight*.99/screenDistance()
+ const rect=canvas.getBoundingClientRect()
+ const k=rect.height*.99/screenDistance()
+ const x=.5+(e.clientX-rect.left-rect.width/2)/(.414*k)
+ const y=.5+(e.clientY-rect.top-rect.height/2)/(.704*k)
  if(a.m.shop){
-  const x=(e.clientX-innerWidth/2)/(.414*k),y=(e.clientY-innerHeight/2)/(.704*k)-.414
-  return hypot(max(0,abs(x)*360-142),max(0,abs(y)*640-17))<=11?3:0
+  return hypot(max(0,abs(x-.5)*360-142),max(0,abs(y-.914)*640-17))<=11?3:0
  }
  if(printing)return 0
- const x=.5+(e.clientX-innerWidth/2)/(.414*k)
- const y=.5+(e.clientY-innerHeight/2)/(.704*k)
  return x<.045||x>.955?0:y>.287&&y<.435?1:y>.465&&y<.608?2:0
 }
 function pressMachine(e){
  const a=interaction,b=screenButton(e)
- if(!b||a.press>0||e.button!==0)return
+ if(!b||a.press>0||(e.button??0)!==0)return
  a.press=.16;a.hover=b;a.error=''
  kioskBeep(740,.08)
  if(b===3){window.open('https://shop.hc-dragons.com/','_blank','noopener,noreferrer');return}
@@ -3312,7 +3321,6 @@ if(e.code==='KeyH')document.body.classList.toggle('hide')
 if(e.code==='Space'){e.preventDefault();jump=true}
 if(['Digit1','Digit2','Digit3','KeyR'].includes(e.code))reset(+e.code.slice(-1))}
 onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};drag=false}
-canvas.onclick=e=>{if(mobile.enabled&&interaction&&e.pointerType!=='mouse')pressMachine(e)}
 canvas.onpointerdown=e=>{if(e.pointerType==='touch'&&mobile.enabled)return;if(interaction){pressMachine(e);return}drag=true;canvas.setPointerCapture(e.pointerId)}
 canvas.onpointerup=()=>drag=false;canvas.onpointermove=e=>{if(e.pointerType==='touch'&&mobile.enabled)return;
  if(interaction){interaction.hover=screenButton(e);canvas.style.cursor=interaction.hover?'pointer':'default';return}
@@ -3487,7 +3495,8 @@ function tick(dt){
  const mag=hypot(forward,side),run=analog?mag>.54:keys.ShiftLeft||keys.ShiftRight
  // dx and dz retain stick magnitude, so the final velocity is proportional to travel.
  let speed=mag?(analog||run?9.12:4.288):0
- let dx=(sin(yaw)*forward+cos(yaw)*side)/max(1,mag),dz=(cos(yaw)*forward-sin(yaw)*side)/max(1,mag)
+ const basis=analog&&mobile.enabled?mobile.follow(dt):yaw
+ let dx=(sin(basis)*forward+cos(basis)*side)/max(1,mag),dz=(cos(basis)*forward-sin(basis)*side)/max(1,mag)
  if(roll){speed=2.66*sin(PI*roll/.9);dx=sin(heading);dz=cos(heading)}
  if(mag&&!climbing&&!roll){let a=Math.atan2(dx,dz)-heading;heading+=Math.atan2(sin(a),cos(a))*min(1,dt*15)}
  const atDoor=Y>3.32&&Y<5.55&&mag&&tunnelAt(sectors,X,Z)
@@ -3685,8 +3694,9 @@ function portalBlocksCamera(x,y,z){
 }
 function draw(){heroPass();
  const highRes=interaction&&!interaction.m.shop&&interaction.t===1
- const r=highRes?min(devicePixelRatio,3,3840/innerWidth,2160/innerHeight):min(devicePixelRatio,1.5,1750/innerWidth)
- const w=Math.floor(innerWidth*r),h=Math.floor(innerHeight*r)
+ const width=canvas.clientWidth,height=canvas.clientHeight
+ const r=highRes?min(devicePixelRatio,3,3840/width,2160/height):min(devicePixelRatio,1.5,1750/width)
+ const w=Math.floor(width*r),h=Math.floor(height*r)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  g.viewport(0,0,w,h);g.clear(g.DEPTH_BUFFER_BIT)
  let front=[sin(yaw)*cos(pitch),-sin(pitch),cos(yaw)*cos(pitch)],right=[cos(yaw),0,-sin(yaw)],up=[sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]
@@ -3845,6 +3855,26 @@ const mobile=(()=>{
  const axis={x:0,y:0,enabled:false}
  const stick=el('stick'),knob=el('stickKnob'),button=el('touchAction')
  const fingers=new Map()
+ let stickYaw=0,looking=false,followDelay=0,panelTap=null
+ // Hold the movement basis fixed during a gesture. Rotating the camera
+ // must not rotate the desired heading again on every simulation step.
+ function follow(dt){
+  const strength=hypot(axis.x,axis.y)
+  followDelay=max(0,followDelay-dt)
+  if(!strength)return yaw
+  if(!looking&&!followDelay&&!axis.inspect&&!climbing&&!vault&&!roll){
+   const delta=stickYaw+Math.atan2(axis.x,axis.y)-yaw
+   yaw+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-6*dt))
+  }
+  return stickYaw
+ }
+ function fitViewport(){
+  const view=window.visualViewport
+  const css=document.body.style
+  css.setProperty('--view-width',(view?.width||innerWidth)+'px')
+  css.setProperty('--view-height',(view?.height||innerHeight)+'px')
+  axis.inset=parseFloat(getComputedStyle(el('touchHUD')).paddingBottom)||0
+ }
  const paths={
   hand:'M9 12V4a1.5 1.5 0 0 1 3 0v6-2a1.5 1.5 0 0 1 3 0v3-2a1.5 1.5 0 0 1 3 0v3-1a1.5 1.5 0 0 1 3 0v5q0 6-6 6h-2q-3 0-5-3l-5-6q1-3 4-1l2 2Z',
   can:'M4 19 9 6l8 3-5 13Zm4-10 8 3m-6-6 1-3 6 2-1 3m3-4 3-1m-3 3 2 1',
@@ -3878,6 +3908,7 @@ const mobile=(()=>{
   const f=fingers.get(id)
   if(!f)return
   fingers.delete(id)
+  if(f.role==='world'){looking=false;followDelay=.7}
   f.node.classList.remove('pressed')
   if(f.role==='stick'){
    axis.x=axis.y=0
@@ -3888,6 +3919,7 @@ const mobile=(()=>{
  }
  function clear(){
   for(const id of fingers.keys())release(id)
+  panelTap=null
   jump=false
  }
  function resize(){
@@ -3896,10 +3928,12 @@ const mobile=(()=>{
   axis.enabled=('ontouchstart' in window||navigator.maxTouchPoints>0)&&
     (innerWidth<=1024||matchMedia('(pointer:coarse)').matches&&innerWidth<=1600)
   document.body.classList.toggle('touch',axis.enabled)
+  fitViewport()
   update()
  }
  function update(){
   if(!axis.enabled)return
+  if(!interaction||interaction.leaving)panelTap=null
   if(axis.inspect&&(!nearbyStand()||interaction))axis.inspect=false
   const modal=!!blocked()
   if(modal&&fingers.size)clear()
@@ -3919,6 +3953,7 @@ const mobile=(()=>{
   if(f.role==='stick'){
    const x=t.clientX-f.x,y=f.y-t.clientY,r=hypot(x,y)
    const strength=clamp((r/f.radius-.08)/.92,0,1)
+   if(strength&&!axis.x&&!axis.y){stickYaw=yaw;followDelay=0}
    axis.x=x*strength/(r||1);axis.y=y*strength/(r||1)
    knob.style.transform='translate('+axis.x*f.radius+'px,'+(-axis.y*f.radius)+'px)'
   }else if(f.role==='world'){
@@ -3932,7 +3967,7 @@ const mobile=(()=>{
   if(!node||blocked()||[...fingers.values()].some(f=>f.node===node))return
   const f={node,role:node.id,x:t.clientX,y:t.clientY}
   fingers.set(t.identifier,f)
-  if(node===canvas)return
+  if(node===canvas){looking=true;return}
   if(node===stick){
    const b=stick.getBoundingClientRect()
    f.x=b.left+b.width/2;f.y=b.top+b.height/2;f.radius=b.width*.31
@@ -3956,6 +3991,20 @@ const mobile=(()=>{
  function touch(e){
   if(!axis.enabled)return
   for(const t of e.changedTouches){
+   // Handle terminal taps directly on release, while the browser still
+   // accepts opening a new tab. Do not rely on an emulated mouse click.
+   if(t.target===canvas&&interaction){
+    if(e.cancelable)e.preventDefault()
+    if(e.type==='touchstart'&&!panelTap){
+     const key=screenButton(t)
+     if(key){panelTap={id:t.identifier,key,owner:interaction};interaction.hover=key}
+    }else if(panelTap?.id===t.identifier){
+     const valid=panelTap.owner===interaction&&screenButton(t)===panelTap.key
+     if(e.type==='touchend'&&valid)pressMachine(t)
+     if(!valid||e.type!=='touchmove'){panelTap=null;interaction.hover=0}
+    }
+    continue
+   }
    if(e.type==='touchstart'){
     if(blocked()||!t.target.closest('#world,#stick,#touchStack button'))continue
     if(e.cancelable)e.preventDefault()
@@ -3973,6 +4022,7 @@ const mobile=(()=>{
  window.addEventListener('blur',clear)
  document.addEventListener('visibilitychange',clear)
  window.addEventListener('resize',resize)
+ window.visualViewport?.addEventListener('resize',fitViewport)
  el('touchClose').onclick=()=>{onkeydown({code:'Escape',preventDefault(){}});update()}
  el('touchDrop').onclick=()=>{dropCan();update()}
  menu.forEach(([name,price],i)=>{
@@ -3982,7 +4032,7 @@ const mobile=(()=>{
   el('touchFood').append(choice)
  })
  resize()
- return Object.assign(axis,{update})
+ return Object.assign(axis,{update,follow})
 })()
 
 let stamp=performance.now()
