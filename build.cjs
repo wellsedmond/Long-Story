@@ -1,4 +1,15 @@
-const fs=require('fs');let page=fs.readFileSync('web.tpl','utf8')+fs.readFileSync('spray.tpl','utf8')+fs.readFileSync('mascot.tpl','utf8')+fs.readFileSync('terminal.tpl','utf8')+fs.readFileSync('play.tpl','utf8');let src=fs.readFileSync('people-data.js','utf8')+fs.readFileSync('food.js','utf8')+'\n'+fs.readFileSync('geo.js','utf8').replaceAll('DRAGON_ROWS',fs.readFileSync('logo.json','utf8'));
+const fs=require('fs');let page=fs.readFileSync('web.tpl','utf8')+fs.readFileSync('spray.tpl','utf8')+fs.readFileSync('mascot.tpl','utf8')+fs.readFileSync('terminal.tpl','utf8')+fs.readFileSync('merch.tpl','utf8')+fs.readFileSync('play.tpl','utf8');let src=fs.readFileSync('people-data.js','utf8')+fs.readFileSync('food.js','utf8')+'\n'+fs.readFileSync('geo.js','utf8').replaceAll('DRAGON_ROWS',fs.readFileSync('logo.json','utf8'));
+// Four angular midpoints on the elliptical concourse. Both clients use the same poses.
+const merchSites=Array.from({length:4},(_,i)=>{
+ const a=i*Math.PI/2+Math.PI/4-.148
+ const nx=Math.sin(a)/1.22,nz=-Math.cos(a),r=Math.hypot(nx,nz)
+ return [54.5*1.22*Math.sin(a),144-54.5*Math.cos(a),nx/r,nz/r]
+})
+const merchDir='EmberDemo/Content/EmberData/'
+fs.writeFileSync(merchDir+'Merch.sites',Buffer.from(new Float32Array(merchSites.flat()).buffer))
+page=page.replace('MERCH_SITES',JSON.stringify(merchSites))
+ .replace('MERCH_MESH',fs.readFileSync(merchDir+'Merch.mesh').toString('base64'))
+ .replace('MERCH_ATLAS',fs.readFileSync(merchDir+'Merch.jpg').toString('base64'))
 page=page.replace('KIOSK_STOCK',fs.readFileSync('EmberDemo/Content/EmberData/TerminalStock.png').toString('base64'))
 page=page.replace('KIOSK_IMAGE',fs.readFileSync('EmberDemo/Content/EmberData/Terminal.png').toString('base64'))
 for(const [token,file] of Object.entries({CONCESSION_HOTDOG:'Hotdog.jpg',CONCESSION_BURGER:'Burger.jpg',CONCESSION_DRINK:'Drink.webp'})){

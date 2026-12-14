@@ -1,6 +1,7 @@
 ﻿#include "EmberPawn.h"
 #include "MascotQuest.h"
 #include "TicketTerminal.h"
+#include "MerchKiosk.h"
 #include "Components/WidgetInteractionComponent.h"
 #include "Components/WidgetComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -299,6 +300,7 @@ void AEmberPawn::MakePark()
  if(!Site)return;
  auto* Park=NewObject<UProceduralMeshComponent>(Site);
  Site->SetRootComponent(Park);Park->SetCollisionEnabled(ECollisionEnabled::NoCollision);Park->RegisterComponent();
+ LongMerch::Install(Park,Body->GetMaterial(0));
  auto MakeBox=[Site](FVector Pos,FVector Half){
   auto* B=NewObject<UBoxComponent>(Site);
   B->SetupAttachment(Site->GetRootComponent());B->SetRelativeLocation(Pos);

@@ -114,6 +114,7 @@ function tunnelWallBlocks(x,y,z,pad){
 function lobbyBlocked(x,y,z,camera=false){
  if(tunnelWallBlocks(x,y,z,camera?.14:.27))return true
  if(!entered||inBowl)return false
+ if(merchBlocks(x,y,z,camera?.10:.30))return true
  if(y<5.38&&terminals.some(m=>m.blocks(x,z,camera?.09:.29)))return true
  const r=foyerRadius(x,z)
  if(camera&&abs(X)<2.05&&abs(Z-84)<3.7&&abs(x)<1.68&&z>=76&&z<88&&r>=56.34)return false
@@ -272,6 +273,10 @@ function makeCrowdPath(npc){
     if(s.id%2!==0)continue
     const stallAngle=s.angle-.148,offset=abs(Math.atan2(sin(a-stallAngle),cos(a-stallAngle)))
     r-=1.66*(1-clamp((offset-.05)/.085,0,1))
+   }
+   if(npc.lane===1)for(const [x,z] of merchSites){
+    const t=a-Math.atan2(x/1.22,144-z)
+    r-=1.62*(1-clamp((abs(Math.atan2(sin(t),cos(t)))-.046)/.071,0,1))
    }
    points.push([sin(a)*r*1.22,3.632,144-cos(a)*r])
   }else if(npc.zone==='bowl'){
@@ -672,6 +677,7 @@ function draw(){heroPass();
  else g.drawElements(g.TRIANGLES,scene.idx.length,g.UNSIGNED_INT,0)
  g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView&&(!interaction||interaction.t<.44))g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
  const lens=locker()?(closeView?1.45:1.55):1.98
+ drawMerch(eye,front,right,up,[lens*h/w,lens])
  drawSpray(eye,front,right,up,[lens*h/w,lens])
  hud()
 }
@@ -697,6 +703,13 @@ if(location.hash==='#mascot'){
  reset(3);entered=true;opened=true;gate=1
  ;[X,Y,Z]=sectors[6].point(-6.01,53.79)
  cameraY=Y;yaw=heading=PI;pitch=.12
+ el('info').classList.remove('tutorial')
+}
+if(location.hash==='#merch'){
+ reset(3);entered=true;opened=true;gate=1
+ const [x,z,nx,nz]=merchSites[3]
+ X=x-2.12*nx-1.97*nz;Z=z-2.12*nz+1.97*nx
+ Y=cameraY=3.63;yaw=heading=Math.atan2(nx,nz)+.045;pitch=.115;dist=boom=2.62
  el('info').classList.remove('tutorial')
 }
 if(location.hash==='#food'){
