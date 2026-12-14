@@ -3,6 +3,26 @@ const mobile=(()=>{
  const axis={x:0,y:0,enabled:false}
  const stick=el('stick'),knob=el('stickKnob'),button=el('touchAction')
  const fingers=new Map()
+ let stickYaw=0,looking=false,followDelay=0,panelTap=null
+ // Hold the movement basis fixed during a gesture. Rotating the camera
+ // must not rotate the desired heading again on every simulation step.
+ function follow(dt){
+  const strength=hypot(axis.x,axis.y)
+  followDelay=max(0,followDelay-dt)
+  if(!strength)return yaw
+  if(!looking&&!followDelay&&!axis.inspect&&!climbing&&!vault&&!roll){
+   const delta=stickYaw+Math.atan2(axis.x,axis.y)-yaw
+   yaw+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-6*dt))
+  }
+  return stickYaw
+ }
+ function fitViewport(){
+  const view=window.visualViewport
+  const css=document.body.style
+  css.setProperty('--view-width',(view?.width||innerWidth)+'px')
+  css.setProperty('--view-height',(view?.height||innerHeight)+'px')
+  axis.inset=parseFloat(getComputedStyle(el('touchHUD')).paddingBottom)||0
+ }
  const paths={
   hand:'M9 12V4a1.5 1.5 0 0 1 3 0v6-2a1.5 1.5 0 0 1 3 0v3-2a1.5 1.5 0 0 1 3 0v3-1a1.5 1.5 0 0 1 3 0v5q0 6-6 6h-2q-3 0-5-3l-5-6q1-3 4-1l2 2Z',
   can:'M4 19 9 6l8 3-5 13Zm4-10 8 3m-6-6 1-3 6 2-1 3m3-4 3-1m-3 3 2 1',
@@ -36,6 +56,7 @@ const mobile=(()=>{
   const f=fingers.get(id)
   if(!f)return
   fingers.delete(id)
+  if(f.role==='world'){looking=false;followDelay=.7}
   f.node.classList.remove('pressed')
   if(f.role==='stick'){
    axis.x=axis.y=0
@@ -46,6 +67,7 @@ const mobile=(()=>{
  }
  function clear(){
   for(const id of fingers.keys())release(id)
+  panelTap=null
   jump=false
  }
  function resize(){
@@ -54,10 +76,12 @@ const mobile=(()=>{
   axis.enabled=('ontouchstart' in window||navigator.maxTouchPoints>0)&&
     (innerWidth<=1024||matchMedia('(pointer:coarse)').matches&&innerWidth<=1600)
   document.body.classList.toggle('touch',axis.enabled)
+  fitViewport()
   update()
  }
  function update(){
   if(!axis.enabled)return
+  if(!interaction||interaction.leaving)panelTap=null
   if(axis.inspect&&(!nearbyStand()||interaction))axis.inspect=false
   const modal=!!blocked()
   if(modal&&fingers.size)clear()
@@ -77,6 +101,7 @@ const mobile=(()=>{
   if(f.role==='stick'){
    const x=t.clientX-f.x,y=f.y-t.clientY,r=hypot(x,y)
    const strength=clamp((r/f.radius-.08)/.92,0,1)
+   if(strength&&!axis.x&&!axis.y){stickYaw=yaw;followDelay=0}
    axis.x=x*strength/(r||1);axis.y=y*strength/(r||1)
    knob.style.transform='translate('+axis.x*f.radius+'px,'+(-axis.y*f.radius)+'px)'
   }else if(f.role==='world'){
@@ -90,7 +115,7 @@ const mobile=(()=>{
   if(!node||blocked()||[...fingers.values()].some(f=>f.node===node))return
   const f={node,role:node.id,x:t.clientX,y:t.clientY}
   fingers.set(t.identifier,f)
-  if(node===canvas)return
+  if(node===canvas){looking=true;return}
   if(node===stick){
    const b=stick.getBoundingClientRect()
    f.x=b.left+b.width/2;f.y=b.top+b.height/2;f.radius=b.width*.31
@@ -114,6 +139,20 @@ const mobile=(()=>{
  function touch(e){
   if(!axis.enabled)return
   for(const t of e.changedTouches){
+   // Handle terminal taps directly on release, while the browser still
+   // accepts opening a new tab. Do not rely on an emulated mouse click.
+   if(t.target===canvas&&interaction){
+    if(e.cancelable)e.preventDefault()
+    if(e.type==='touchstart'&&!panelTap){
+     const key=screenButton(t)
+     if(key){panelTap={id:t.identifier,key,owner:interaction};interaction.hover=key}
+    }else if(panelTap?.id===t.identifier){
+     const valid=panelTap.owner===interaction&&screenButton(t)===panelTap.key
+     if(e.type==='touchend'&&valid)pressMachine(t)
+     if(!valid||e.type!=='touchmove'){panelTap=null;interaction.hover=0}
+    }
+    continue
+   }
    if(e.type==='touchstart'){
     if(blocked()||!t.target.closest('#world,#stick,#touchStack button'))continue
     if(e.cancelable)e.preventDefault()
@@ -131,6 +170,7 @@ const mobile=(()=>{
  window.addEventListener('blur',clear)
  document.addEventListener('visibilitychange',clear)
  window.addEventListener('resize',resize)
+ window.visualViewport?.addEventListener('resize',fitViewport)
  el('touchClose').onclick=()=>{onkeydown({code:'Escape',preventDefault(){}});update()}
  el('touchDrop').onclick=()=>{dropCan();update()}
  menu.forEach(([name,price],i)=>{
@@ -140,5 +180,5 @@ const mobile=(()=>{
   el('touchFood').append(choice)
  })
  resize()
- return Object.assign(axis,{update})
+ return Object.assign(axis,{update,follow})
 })()

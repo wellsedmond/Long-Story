@@ -1,5 +1,10 @@
 <style>
 #touchHUD,[hidden]{display:none}
+.touch #world,.touch #touchHUD{
+ position:fixed;inset:0 auto auto 0;
+ width:var(--view-width,100vw);height:var(--view-height,100dvh)
+}
+.touch #touchHUD{padding-bottom:max(env(safe-area-inset-top),env(safe-area-inset-bottom),0px)}
 body.touch,body.touch *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 body.touch{overscroll-behavior:none}
 .touch #info,.touch .item-help{display:none}

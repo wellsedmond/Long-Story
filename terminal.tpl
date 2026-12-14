@@ -118,23 +118,27 @@ function stepMachine(dt){
  return true
 }
 const panelTilt=.103454
-function screenDistance(){return .78*max(1,.414/.704*innerHeight/innerWidth)}
+function screenDistance(){
+ const h=canvas.clientHeight,w=canvas.clientWidth
+ const usable=mobile.enabled?max(h*.6,h-2*mobile.inset):h
+ return .78*max(h/usable,.414/.704*h/w)
+}
 function screenButton(e){
  const a=interaction
  if(!a||a.t<1||a.leaving||a.success)return 0
- const k=innerHeight*.99/screenDistance()
+ const rect=canvas.getBoundingClientRect()
+ const k=rect.height*.99/screenDistance()
+ const x=.5+(e.clientX-rect.left-rect.width/2)/(.414*k)
+ const y=.5+(e.clientY-rect.top-rect.height/2)/(.704*k)
  if(a.m.shop){
-  const x=(e.clientX-innerWidth/2)/(.414*k),y=(e.clientY-innerHeight/2)/(.704*k)-.414
-  return hypot(max(0,abs(x)*360-142),max(0,abs(y)*640-17))<=11?3:0
+  return hypot(max(0,abs(x-.5)*360-142),max(0,abs(y-.914)*640-17))<=11?3:0
  }
  if(printing)return 0
- const x=.5+(e.clientX-innerWidth/2)/(.414*k)
- const y=.5+(e.clientY-innerHeight/2)/(.704*k)
  return x<.045||x>.955?0:y>.287&&y<.435?1:y>.465&&y<.608?2:0
 }
 function pressMachine(e){
  const a=interaction,b=screenButton(e)
- if(!b||a.press>0||e.button!==0)return
+ if(!b||a.press>0||(e.button??0)!==0)return
  a.press=.16;a.hover=b;a.error=''
  kioskBeep(740,.08)
  if(b===3){window.open('https://shop.hc-dragons.com/','_blank','noopener,noreferrer');return}

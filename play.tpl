@@ -219,7 +219,6 @@ if(e.code==='KeyH')document.body.classList.toggle('hide')
 if(e.code==='Space'){e.preventDefault();jump=true}
 if(['Digit1','Digit2','Digit3','KeyR'].includes(e.code))reset(+e.code.slice(-1))}
 onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};drag=false}
-canvas.onclick=e=>{if(mobile.enabled&&interaction&&e.pointerType!=='mouse')pressMachine(e)}
 canvas.onpointerdown=e=>{if(e.pointerType==='touch'&&mobile.enabled)return;if(interaction){pressMachine(e);return}drag=true;canvas.setPointerCapture(e.pointerId)}
 canvas.onpointerup=()=>drag=false;canvas.onpointermove=e=>{if(e.pointerType==='touch'&&mobile.enabled)return;
  if(interaction){interaction.hover=screenButton(e);canvas.style.cursor=interaction.hover?'pointer':'default';return}
@@ -394,7 +393,8 @@ function tick(dt){
  const mag=hypot(forward,side),run=analog?mag>.54:keys.ShiftLeft||keys.ShiftRight
  // dx and dz retain stick magnitude, so the final velocity is proportional to travel.
  let speed=mag?(analog||run?9.12:4.288):0
- let dx=(sin(yaw)*forward+cos(yaw)*side)/max(1,mag),dz=(cos(yaw)*forward-sin(yaw)*side)/max(1,mag)
+ const basis=analog&&mobile.enabled?mobile.follow(dt):yaw
+ let dx=(sin(basis)*forward+cos(basis)*side)/max(1,mag),dz=(cos(basis)*forward-sin(basis)*side)/max(1,mag)
  if(roll){speed=2.66*sin(PI*roll/.9);dx=sin(heading);dz=cos(heading)}
  if(mag&&!climbing&&!roll){let a=Math.atan2(dx,dz)-heading;heading+=Math.atan2(sin(a),cos(a))*min(1,dt*15)}
  const atDoor=Y>3.32&&Y<5.55&&mag&&tunnelAt(sectors,X,Z)
@@ -592,8 +592,9 @@ function portalBlocksCamera(x,y,z){
 }
 function draw(){heroPass();
  const highRes=interaction&&!interaction.m.shop&&interaction.t===1
- const r=highRes?min(devicePixelRatio,3,3840/innerWidth,2160/innerHeight):min(devicePixelRatio,1.5,1750/innerWidth)
- const w=Math.floor(innerWidth*r),h=Math.floor(innerHeight*r)
+ const width=canvas.clientWidth,height=canvas.clientHeight
+ const r=highRes?min(devicePixelRatio,3,3840/width,2160/height):min(devicePixelRatio,1.5,1750/width)
+ const w=Math.floor(width*r),h=Math.floor(height*r)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  g.viewport(0,0,w,h);g.clear(g.DEPTH_BUFFER_BIT)
  let front=[sin(yaw)*cos(pitch),-sin(pitch),cos(yaw)*cos(pitch)],right=[cos(yaw),0,-sin(yaw)],up=[sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]
