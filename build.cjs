@@ -1,4 +1,6 @@
-const fs=require('fs');let page=fs.readFileSync('web.tpl','utf8')+fs.readFileSync('spray.tpl','utf8')+fs.readFileSync('mascot.tpl','utf8')+fs.readFileSync('terminal.tpl','utf8')+fs.readFileSync('merch.tpl','utf8')+fs.readFileSync('play.tpl','utf8');let src=fs.readFileSync('people-data.js','utf8')+fs.readFileSync('food.js','utf8')+'\n'+fs.readFileSync('geo.js','utf8').replaceAll('DRAGON_ROWS',fs.readFileSync('logo.json','utf8'));
+const fs=require('fs');let page=fs.readFileSync('web.tpl','utf8')+fs.readFileSync('spray.tpl','utf8')+fs.readFileSync('mascot.tpl','utf8')+fs.readFileSync('terminal.tpl','utf8')+fs.readFileSync('merch.tpl','utf8')+fs.readFileSync('play.tpl','utf8');page=page.replace('MOBILE_LAYOUT',()=>fs.readFileSync('mobile.html','utf8'))
+ .replace('MOBILE_CONTROLLER',()=>fs.readFileSync('mobile.js','utf8'))
+let src=fs.readFileSync('people-data.js','utf8')+fs.readFileSync('food.js','utf8')+'\n'+fs.readFileSync('geo.js','utf8').replaceAll('DRAGON_ROWS',fs.readFileSync('logo.json','utf8'));
 // Four angular midpoints on the elliptical concourse. Both clients use the same poses.
 const merchSites=Array.from({length:4},(_,i)=>{
  const a=i*Math.PI/2+Math.PI/4-.148
@@ -22,6 +24,8 @@ page=page.replace('MERCH_SITES',JSON.stringify(merchSites))
  .replace('SHOP_IMAGE',fs.readFileSync(merchDir+'Shop.jpg').toString('base64'))
  .replace('MERCH_MESH',fs.readFileSync(merchDir+'Merch.mesh').toString('base64'))
  .replace('MERCH_ATLAS',fs.readFileSync(merchDir+'Merch.jpg').toString('base64'))
+const cabinet=fs.readFileSync(merchDir+'Ticket.mesh')
+page=page.replace('TICKET_CABINET',cabinet.toString('base64'))
 page=page.replace('KIOSK_STOCK',fs.readFileSync('EmberDemo/Content/EmberData/TerminalStock.png').toString('base64'))
 page=page.replace('KIOSK_IMAGE',fs.readFileSync('EmberDemo/Content/EmberData/Terminal.png').toString('base64'))
 for(const [token,file] of Object.entries({CONCESSION_HOTDOG:'Hotdog.jpg',CONCESSION_BURGER:'Burger.jpg',CONCESSION_DRINK:'Drink.webp'})){
@@ -41,24 +45,14 @@ fs.writeFileSync('EmberDemo/Content/EmberData/park.bin',Buffer.concat([buf,Buffe
 fs.writeFileSync('groups.json',JSON.stringify(a.groups))
 
 // Export one cabinet in UE centimetres. The screen and paper are runtime components.
-const kioskVertices=[],kioskIndices=[],kioskMap=new Map()
-for(let i=0;i<a.idx.length;i+=3){
- const start=10*a.idx[i],kind=a.v[start+9]
- if(kind<550||kind>560)continue
- if(Math.abs(a.v[start]-3.51)>.345||Math.abs(a.v[start+2]-93.88)>.22)continue
- for(const j of [i,i+2,i+1]){
-  const id=a.idx[j]
-  if(!kioskMap.has(id)){
-   const [x,y,z,nx,ny,nz,r,g,b]=a.v.subarray(id*10,id*10+9)
-   kioskMap.set(id,kioskVertices.length/9)
-   const color=kind===552?[.2,.2,.24]:kind===553?[1,.38,.04]:[r,g,b]
-   kioskVertices.push((93.88-z)*100,(3.51-x)*100,(y-4.505)*100,-nz,-nx,ny,...color)
-  }
-  kioskIndices.push(kioskMap.get(id))
- }
+const count=cabinet.readUInt32LE(0)
+const vertices=new Float32Array(count*9)
+for(let i=0;i<count;i++){
+ const [x,y,z,nx,ny,nz,r,g,b]=Array.from({length:9},(_,k)=>cabinet.readFloatLE(4+40*i+k*4))
+ vertices.set([z*100,-x*100,y*100-87.5,nz,-nx,ny,r,g,b],i*9)
 }
-if(!kioskIndices.length)throw Error('Missing terminal geometry')
-fs.writeFileSync('EmberDemo/Content/EmberData/Terminal.bin',Buffer.concat([
- Buffer.from(new Int32Array([kioskMap.size,kioskIndices.length]).buffer),
- Buffer.from(new Float32Array(kioskVertices).buffer),Buffer.from(new Int32Array(kioskIndices).buffer)
+const indices=new Uint32Array(cabinet.buffer,cabinet.byteOffset+4+40*count)
+fs.writeFileSync(merchDir+'Terminal.bin',Buffer.concat([
+ Buffer.from(new Int32Array([count,indices.length]).buffer),
+ Buffer.from(vertices.buffer),Buffer.from(indices.buffer,indices.byteOffset,indices.byteLength)
 ]))

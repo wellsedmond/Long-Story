@@ -1,0 +1,90 @@
+"""Run against the built HTML with Python Playwright and local Chromium."""
+from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import threading
+from playwright.sync_api import sync_playwright
+
+root = Path(__file__).resolve().parents[1]
+server = ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory=str(root)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path='/usr/bin/chromium', args=['--enable-unsafe-swiftshader'])
+    ctx=browser.new_context(viewport={'width':390,'height':844},has_touch=True,is_mobile=True)
+    ctx.route('https://shop.hc-dragons.com/**',lambda r:r.fulfill(body='test'))
+    page=ctx.new_page()
+    errors=[]
+    page.on('pageerror',lambda e:(errors.append(str(e)),print(e,flush=True)))
+    page.add_init_script('window.requestAnimationFrame = fn=>{window.frame=fn}')
+    page.goto(f'http://127.0.0.1:{server.server_port}/Dragons-101.html', timeout=150000)
+    js=page.evaluate
+    js('''()=>{window.advance=n=>{for(let i=0;i<n;i++)tick(.01);mobile.update()};advance(1)}''')
+    assert js("mobile.enabled && !document.querySelector('header')")
+    cdp=ctx.new_cdp_session(page)
+    def send(kind,*points):
+        cdp.send('Input.dispatchTouchEvent',{'type':'touch'+kind,'touchPoints':[
+            {'x':x,'y':y,'id':i} for i,x,y in points]})
+    def center(name,i):
+        b=page.locator('#'+name).bounding_box()
+        return (i,b['x']+b['width']/2,b['y']+b['height']/2)
+    def tap(name):
+        _,x,y=center(name,0)
+        page.touchscreen.tap(x,y)
+        js('mobile.update()')
+    js('draw()')
+    page.screenshot(path='/tmp/portrait.png',timeout=150000)
+    _,x,y=center('stick',0)
+    send('Start',(0,x,y))
+    send('Move',(0,x,y-14))
+    js('advance(5)')
+    assert js('mobile.y>0 && mobile.y<.54 && prev===1')
+    send('Start',(0,x,y-14),(1,180,310))
+    send('Move',(0,x,y-50),(1,230,340))
+    send('Start',(0,x,y-50),(1,230,340),center('touchJump',2))
+    js('advance(10)')
+    assert js('mobile.y>.98 && yaw>.2 && pitch>.1 && !ground && Z>-21.4')
+    send('End')
+    assert js('!mobile.y && !keys.Space')
+    tap('touchJump')
+    assert js('!jump')
+    js('advance(110)')
+    tap('touchItems')
+    assert js('wheelOpen')
+    tap('pickSpray')
+    assert js("itemCan && !wheelOpen && el('touchAction').textContent==='Рисовать'")
+    tap('touchItems')
+    tap('touchDrop')
+    assert js("canPickup() && el('touchAction').textContent==='Взять'")
+    tap('touchAction')
+    assert js('itemCan && !looseCan')
+    page.set_viewport_size({'width':844,'height':390})
+    page.wait_for_timeout(250)
+    js('advance(1);draw()')
+    page.screenshot(path='/tmp/landscape.png',timeout=150000)
+    send('Start',center('stick',0))
+    send('Move',(0,790,290))
+    send('Cancel')
+    assert js('!mobile.x && !mobile.y')
+    js('reset(3);entered=true;opened=true;gate=1;[X,Y,Z]=shopMachines[3].point(1.25,0);advance(2)')
+    tap('touchAction')
+    js('advance(105)')
+    assert js('interaction?.m.shop && interaction.t===1')
+    with ctx.expect_page(timeout=5000) as popup:
+        page.touchscreen.tap(422,339)
+    assert popup.value.url.startswith('https://shop.hc-dragons.com/')
+    tap('touchClose')
+    js('advance(110)')
+    assert js('!interaction')
+    js('const site=merchSites[3];X=site[0]-site[2];Z=site[1]-site[3];advance(2)')
+    tap('touchAction')
+    assert js('mobile.inspect')
+    tap('touchAction')
+    assert js('!mobile.inspect')
+    js('const angle=PI/8;X=sin(angle)*50.31*1.22;Z=144-cos(angle)*50.31;heading=yaw=-angle;pitch=.12;advance(2)')
+    send('Start',center('touchAction',0))
+    js('advance(501)')
+    send('End')
+    assert js('paintMarks.length===1 && !keys.KeyF')
+    assert not errors,errors
+    browser.close()
+server.shutdown()

@@ -33,8 +33,14 @@ void AEmberPawn::InstallTerminals()
   auto Point=[A](double U,double Radius,double H){
    return FVector(14400.-Radius*FMath::Cos(A)+U*FMath::Sin(A),1.22*Radius*FMath::Sin(A)+U*FMath::Cos(A),H);
   };
-  for(double U:{351.,465.}){
-   auto* Terminal=GetWorld()->SpawnActor<ATicketTerminal>(MachineClass,Point(U,5012,450.5),Facing);
+  // Same wall chord and 68 cm cabinets as ticketMount in geo.js.
+  const double Step=2.*PI/256.,Mount=A+3.*Step;
+  const double R=4950.*FMath::Cos(Step*.5);
+  const FVector Wall(14400.-R*FMath::Cos(Mount),1.22*R*FMath::Sin(Mount),450.5);
+  const FVector AlongWall=FVector(FMath::Sin(Mount),1.22*FMath::Cos(Mount),0).GetSafeNormal();
+  const FVector Out(-AlongWall.Y,AlongWall.X,0);
+  for(double U:{-34.,34.}){
+   auto* Terminal=GetWorld()->SpawnActor<ATicketTerminal>(MachineClass,Wall+AlongWall*U+Out*20.5,Out.Rotation());
    if(Terminal)Terminals.Add(Terminal);
   }
   auto* Lane=GetWorld()->SpawnActor<AArenaTurnstile>(LaneClass,Point(0,4814,363),Facing);

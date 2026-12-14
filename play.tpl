@@ -1,7 +1,7 @@
-let X=0,Y=0,Z=-22,yaw=0,pitch=.045,heading=0,dist=3.35,phase=0,prev=-1,vy=0,ground=true,energy=1,climbing=false,opened=false,gate=0,drag=false,keys={},jump=false,tired=false,help=true
+let X=0,Y=0,Z=-22,yaw=0,pitch=.045,heading=0,dist=3.35,phase=0,prev=-1,vy=0,ground=true,climbing=false,opened=false,gate=0,drag=false,keys={},jump=false,help=true
 let ticket=0,cash=1000,notice='',hold=0,roll=0,clock=0,fallPeak=0,drop=0
 const sectors=foyerLayout()
-terminals=sectors.flatMap(s=>[3.51,4.65].map((u,i)=>new BP_TicketTerminal(s,u,2*s.id+i)))
+terminals=sectors.flatMap(s=>[0,1].map(i=>new BP_TicketTerminal(s,i)))
 const foyerRadius=(x,z)=>hypot(x/1.22,z-144)
 const foyerEntry=(x,z)=>abs(x)<9.1&&z>=84.26&&z<97
 const inFoyer=(x=X,z=Z)=>!inBowl&&(foyerEntry(x,z)||entered&&(foyerRadius(x,z)>=49.1&&foyerRadius(x,z)<=57.1||tunnelAt(sectors,x,z)))
@@ -204,7 +204,7 @@ function action(){
 }
 let dxVisual=0,inspect=false
 let cameraY=0,boom=3.35
-function reset(k){printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=issuedTicket=false;for(const s of sectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;cash=1000;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;energy=1;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={};loadPass()}
+function reset(k){printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=issuedTicket=false;for(const s of sectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;cash=1000;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={};loadPass()}
 function near(){return abs(Z-84)<3.6&&abs(X)<2.9}
 onkeydown=e=>{
  if(interaction){
@@ -219,8 +219,9 @@ if(e.code==='KeyH')document.body.classList.toggle('hide')
 if(e.code==='Space'){e.preventDefault();jump=true}
 if(['Digit1','Digit2','Digit3','KeyR'].includes(e.code))reset(+e.code.slice(-1))}
 onkeyup=e=>keys[e.code]=0;onblur=()=>{keys={};drag=false}
-canvas.onpointerdown=e=>{if(interaction){pressMachine(e);return}drag=true;canvas.setPointerCapture(e.pointerId)}
-canvas.onpointerup=()=>drag=false;canvas.onpointermove=e=>{
+canvas.onclick=e=>{if(mobile.enabled&&interaction&&e.pointerType!=='mouse')pressMachine(e)}
+canvas.onpointerdown=e=>{if(e.pointerType==='touch'&&mobile.enabled)return;if(interaction){pressMachine(e);return}drag=true;canvas.setPointerCapture(e.pointerId)}
+canvas.onpointerup=()=>drag=false;canvas.onpointermove=e=>{if(e.pointerType==='touch'&&mobile.enabled)return;
  if(interaction){interaction.hover=screenButton(e);canvas.style.cursor=interaction.hover?'pointer':'default';return}
  if(drag){yaw+=e.movementX*.005;pitch=clamp(pitch+e.movementY*.004,locker()?-1.48:-.29,1.08)}}
 canvas.onwheel=e=>!interaction&&(dist=clamp(dist+e.deltaY*.002,1.5,6))
@@ -388,7 +389,11 @@ function tick(dt){
  let forward=locked||paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyW||0)-(keys.KeyS||0)
  let side=locked||paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyD||0)-(keys.KeyA||0)
  if(paintTask||mascotLocks()||kickLeft>0)jump=false
- let run=(keys.ShiftLeft||keys.ShiftRight)&&!tired,mag=hypot(forward,side),speed=mag?(run?9.12:4.288):0
+ const analog=!forward&&!side&&!locked&&!paintTask&&!wheelOpen&&!orderMenu&&!mascotLocks()&&kickLeft<=0
+ if(analog){forward=mobile.y;side=mobile.x}
+ const mag=hypot(forward,side),run=analog?mag>.54:keys.ShiftLeft||keys.ShiftRight
+ // dx and dz retain stick magnitude, so the final velocity is proportional to travel.
+ let speed=mag?(analog||run?9.12:4.288):0
  let dx=(sin(yaw)*forward+cos(yaw)*side)/max(1,mag),dz=(cos(yaw)*forward-sin(yaw)*side)/max(1,mag)
  if(roll){speed=2.66*sin(PI*roll/.9);dx=sin(heading);dz=cos(heading)}
  if(mag&&!climbing&&!roll){let a=Math.atan2(dx,dz)-heading;heading+=Math.atan2(sin(a),cos(a))*min(1,dt*15)}
@@ -420,7 +425,7 @@ function tick(dt){
  if(gap>0&&sin(heading)*ux+cos(heading)*uz>.53&&y>=Y-.34&&!colliders.some(q=>q!==b&&inside(q,x,z)&&q[1]+q[4]>y+.1&&q[1]<y+1.62)){
  vault={a:X,b:Z,h:Y,x,z,y,top,gap,t:0,d:(run?.53:.69)+.15*(top-Y)+.11*(depth<=1.26),angle:Math.atan2(ux,uz)}
  ground=false;vy=0}
- }else if(!low&&!tired&&wall[4]>1.65){ledge=wall;climbing=true;vy=0}
+ }else if(!low&&wall[4]>1.65){ledge=wall;climbing=true;vy=0}
  }
  if(vault){
  let o=vault,t=o.t=min(1,o.t+dt/o.d),h=t*t*(3-2*t)
@@ -436,7 +441,7 @@ function tick(dt){
  }
  else if(climbing){
  let b=ledge,top=b[1]+b[4]
- if(!keys.Space||energy<=0){climbing=false;vy=0}
+ if(!keys.Space){climbing=false;vy=0}
  else{
  let faceZ=(abs(Z-b[2])-b[5]/2)>(abs(X-b[0])-b[3]/2),s=Math.sign(faceZ?b[2]-Z:b[0]-X)
  heading=faceZ?(s>0?0:PI):s*PI/2
@@ -519,7 +524,6 @@ function tick(dt){
  if(st&&ground)target=st[1]+(st[0]-.5)*st[2]
  cameraY+=(target-cameraY)*(1-Math.exp(-dt*(ground?16:23)))
  jump=false
- energy=clamp(energy+dt*(climbing?-.19:run&&mag?-.083:.16),0,1);if(energy<=0)tired=true;if(energy>.24)tired=false
  let advance=st&&beforeStair?st[0]-beforeStair[0]:0
  let stairs=ground&&mag&&st&&abs(advance)>.0001
  let uphill=advance>0
@@ -534,8 +538,12 @@ function tick(dt){
  let f=[0,73,104,125,150,183,206,234,259][state]+[72,30,20,24,32,22,27,24,24][state]*phase,k=Math.floor(f),a=f-k
  for(let j=0;j<624;j++)mix[j]+=((1-a)*frames[k*624+j]+a*frames[(k+1)*624+j]-mix[j])*(vault||roll?1:min(1,dt*22))
  el('ask').textContent=paintTask&&!orderMenu?sprayPrompt():orderMenu?menu.map(([n,p],i)=>(i+1)+' · '+n+' '+p+' ₽').join('　　 ')+'　　 Esc · Закрыть':roll?'':nearBay()?(nearBay().open?'E   Закрыть ворота':'E   Открыть ворота для заливочной машины'):bench()?('E   '+(sideDoor().open?'Закрыть':'Открыть')+' · '+(X>0?'Хозяева':'Гости')):nearIce()?(iceOpen?'E   Закрыть калитку':'E   Открыть калитку на лёд'):sectorInteraction()?.hint|| (foodCounter()?'E   Сделать заказ у продавца':near()?(opened?'E   Закрыть двери':'E   Открыть двери'):climbing?'WASD   Перемещение   ·   Отпусти пробел для спуска':vault?'':low?'W + Пробел   Перемахнуть':wall?'W + Пробел   Взобраться':X<-5&&Z>11&&Z<35?'Оранжевая кромка   ·   Удерживай W + Пробел':sprayPrompt())
+ if(mobile.enabled){
+  const ask=el('ask')
+  ask.textContent=paintTask?sprayPrompt().slice(4):orderMenu?'':climbing?'Отпусти прыжок для спуска':wall||low?'Вперёд + прыжок':ask.textContent.replace(/^(?:\[E\] — |E +)/,'').replace(/^(?:F |W |Оранжевая кромка).*/,'')
+ }
  el('msg').style.top=indoors()?'auto':'6%';el('msg').style.bottom=indoors()?'2%':'auto'
- el('msg').textContent=hold>0?notice:locker()?'V   Сменить вид     ·     H   Интерфейс':Y<1&&Z>126&&Z<129&&X>7&&X<20?'Раздевалка Dragons   ·   За скамейкой хозяев':Y<1&&abs(X+15.5)<1.9&&abs(Z-127)<2?'Гостевая раздевалка   ·   Закрыто':inFoyer()?'Круговое фойе · '+(issuedTicket?'Билет куплен':'Баланс '+cash+' ₽'):indoors()&&Z>113&&Z<118&&Y<4?'↓   К борту по центру    ·    ↑   На ярус по краям':Y>8.3&&Z<103?'Верхняя площадка   ·   Сектор 101':'';el('st').style.width=100*energy+'%'
+ el('msg').textContent=hold>0?notice:locker()&&!mobile.enabled?'V   Сменить вид     ·     H   Интерфейс':Y<1&&Z>126&&Z<129&&X>7&&X<20?'Раздевалка Dragons   ·   За скамейкой хозяев':Y<1&&abs(X+15.5)<1.9&&abs(Z-127)<2?'Гостевая раздевалка   ·   Закрыто':inFoyer()?'Круговое фойе · '+(issuedTicket?'Билет куплен':'Баланс '+cash+' ₽'):indoors()&&Z>113&&Z<118&&Y<4?'↓   К борту по центру    ·    ↑   На ярус по краям':Y>8.3&&Z<103?'Верхняя площадка   ·   Сектор 101':''
  el('area').textContent=locker()?(Z<117?'Раздевалка':'Тоннель игроков'):indoors()&&Y<1&&abs(X)>2&&abs(X)<14&&Z>128.4&&Z<130?(X>0?'Хозяева':'Гости'):indoors()?(Y>5?'Верхняя трибуна':hypot(max(0,abs(X)-22),max(0,abs(Z-144)-6))<8?'На льду':Y<.1?'Галерея у льда':Z>118?'Нижняя трибуна':'Трибуны'):inFoyer()?'Круговое фойе':Z>84&&Z<100&&abs(X)<10?'Вестибюль':X<-5&&Z>11&&Z<36?'Парк движения':Z>55?'СКА Арена':X>15?'Стадион':'Южная аллея'
 }
 setTimeout(()=>el('info').classList.remove('tutorial'),7500)
@@ -583,11 +591,13 @@ function portalBlocksCamera(x,y,z){
  return r>=10.08&&r<=19.24&&abs(Math.atan2(dx,dz)-7*PI/30)<=PI/15+.22/r
 }
 function draw(){heroPass();
- let r=min(devicePixelRatio,1.5,1750/innerWidth),w=Math.floor(innerWidth*r),h=Math.floor(innerHeight*r)
+ const highRes=interaction&&!interaction.m.shop&&interaction.t===1
+ const r=highRes?min(devicePixelRatio,3,3840/innerWidth,2160/innerHeight):min(devicePixelRatio,1.5,1750/innerWidth)
+ const w=Math.floor(innerWidth*r),h=Math.floor(innerHeight*r)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  g.viewport(0,0,w,h);g.clear(g.DEPTH_BUFFER_BIT)
  let front=[sin(yaw)*cos(pitch),-sin(pitch),cos(yaw)*cos(pitch)],right=[cos(yaw),0,-sin(yaw)],up=[sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]
- let closeView=inspect&&locker(),stadium=indoors()
+ let closeView=mobile.inspect||inspect&&locker(),stadium=indoors()
  const playerPass=Y>3.32&&Y<5.4&&tunnelAt(sectors,X,Z,1.3)
  const passageBlend=playerPass?clamp((playerPass.s.mouth-playerPass.r)/1.3,0,1):1
  const focus=closeView?1.52:locker()?1.28:1.48+(stadium?.2*clamp((Z-106)/8,0,1)*passageBlend:0)
@@ -675,6 +685,7 @@ function draw(){heroPass();
  g.uniform1i(loc('pass'),0);g.bindVertexArray(land);if(indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)){g.drawElements(g.TRIANGLES,scene.idx.length-insideStart,g.UNSIGNED_INT,insideStart*4)}
  else if(Z<72){g.drawElements(g.TRIANGLES,insideStart,g.UNSIGNED_INT,0);g.drawElements(g.TRIANGLES,scene.idx.length-insideEnd,g.UNSIGNED_INT,insideEnd*4)}
  else g.drawElements(g.TRIANGLES,scene.idx.length,g.UNSIGNED_INT,0)
+ drawTicketShells(eye,front)
  g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView&&(!interaction||interaction.t<.44))g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
  const lens=locker()?(closeView?1.45:1.55):1.98
  drawMerch(eye,front,right,up,[lens*h/w,lens])
@@ -694,7 +705,7 @@ if(location.hash==='#spray'){
 }
 loadPass()
 if(location.hash==='#terminal'){
- reset(3);entered=true;opened=true;gate=1;X=3.51;Z=92.54;Y=cameraY=3.63;pitch=.12
+ reset(3);entered=true;opened=true;gate=1;[X,Y,Z]=terminals[0].point(1.34,0);cameraY=Y;yaw=heading=-terminals[0].angle;pitch=.12
  el('info').classList.remove('tutorial')
 }
 mascotLoad()
@@ -736,7 +747,8 @@ if(location.hash==='#gates'){
  el('info').classList.remove('tutorial')
 }
 if(location.hash==='#locker')onkeydown({code:'Digit4'})
+MOBILE_CONTROLLER
 let stamp=performance.now()
-function loop(now){let dt=min(.12,(now-stamp)*.001);stamp=now;while(dt>0){tick(min(.016,dt));dt-=.016}draw();requestAnimationFrame(loop)}
+function loop(now){let dt=min(.12,(now-stamp)*.001);stamp=now;while(dt>0){tick(min(.016,dt));dt-=.016}mobile.update();draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop)
 </script></html>

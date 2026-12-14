@@ -28,7 +28,13 @@ with sync_playwright() as pw:
     assert js("terminalDate(new Date('2026-12-14T09:24:00Z'))")==['17:24','Пн, 14 дек 2026']
     assert js("terminalDate(new Date('2026-12-14T16:00:00Z'))")==['00:00','Вт, 15 дек 2026']
     assert js('''()=>terminals.every(m=>{
-      [X,Y,Z]=m.point(1.24,0)
+      const other=terminals[m.id^1]
+      if(Math.abs(Math.hypot(other.x-m.x,other.z-m.z)-.68)>1e-6)return false
+      const [x,,z]=m.point(-.205,0)
+      const normal=Math.atan2(m.tz*1.22,m.tx)
+      const depth=x/1.22*Math.sin(normal)+(144-z)*Math.cos(normal)
+      if(Math.abs(depth-49.5*Math.cos(Math.PI/256))>1e-6)return false
+      ;[X,Y,Z]=m.point(1.24,0)
       const ok=sectorInteraction()?.machine===m&&lobbyBlocked(m.x,Y,m.z)
       ;[X,Y,Z]=m.point(-1,0)
       if(nearbyMachine())return false
@@ -37,7 +43,7 @@ with sync_playwright() as pw:
     })''')
     js('X=0;Z=95.1;action()')
     assert js("[notice,lobbyBlocked(0,Y,95.86),sectors[0].denied>0]")==['Необходим билет для прохода',True,True]
-    js('X=3.51;Z=92.54;hold=0')
+    js('[X,Y,Z]=terminals[0].point(1.34,0);hold=0')
     page.keyboard.press('e')
     js('advance(36)')
     assert 0<js('interaction.t')<1
@@ -50,7 +56,7 @@ with sync_playwright() as pw:
     page.keyboard.down('w')
     js('advance(20)')
     page.keyboard.up('w')
-    assert js('Math.abs(Z-92.79)<.001')
+    assert js('Math.abs(terminals[0].local(X,Z)[1]-1.09)<.001')
     page.mouse.move(425,350)
     assert js('interaction.hover===2')
     with ctx.expect_page() as popup:
@@ -68,6 +74,7 @@ with sync_playwright() as pw:
     assert js('interaction.hover===1')
     js('draw()')
     assert js('g.getError()')==0
+    assert js('sheet.width===2160 && sheet.height===1920 && ticketShell.count>0')
     page.screenshot(path='/tmp/long-terminal.png',timeout=120000)
     page.mouse.dblclick(425,245)
     js('advance(117);draw()')
@@ -98,7 +105,7 @@ with sync_playwright() as pw:
     }""")
     assert js('inBowl&&ticket===2&&sectors[0].cleared')
     # Also complete a purchase without leaving the display.
-    js("localStorage.removeItem(passKey);reset(3);entered=true;Y=cameraY=3.63;X=4.65;Z=92.54;action();advance(101)")
+    js("localStorage.removeItem(passKey);reset(3);entered=true;Y=cameraY=3.63;[X,Y,Z]=terminals[1].point(1.34,0);action();advance(101)")
     assert js("interaction?.m.id===1")
     page.mouse.click(425,245)
     js("advance(190);draw()")

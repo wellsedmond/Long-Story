@@ -60,15 +60,32 @@ function findPaintTarget(x,y,z,facing){
  }
  return {point:sprayAdd(point,sprayScale(normal,.014)),right,up,normal,time:0}
 }
+let looseCan=null
+function canPickup(){
+ return looseCan&&ground&&hypot(X-looseCan[0],Y-looseCan[1],Z-looseCan[2])<1.35
+}
+function dropCan(){
+ if(!itemCan||!ground)return
+ const x=X+.55*sin(heading),z=Z+.55*cos(heading),y=floor(x,z,Y+.12)
+ if(abs(y-Y)>.15||lobbyBlocked(x,y,z)||colliders.some(b=>inside(b,x,z)&&b[1]+b[4]>y+.05&&b[1]<y+.18)){
+  tell('Недостаточно места');toggleItemWheel(false);return
+ }
+ looseCan=[x,y+.003,z];chooseItem(false)
+}
+function pickupCan(){
+ if(!canPickup())return
+ looseCan=null;chooseItem(true)
+}
 function toggleItemWheel(open){
  wheelOpen=open;keys={};drag=false
  if(open){paintTask=null;el('itemWheel').hidden=false;syncItemWheel()}
  else el('itemWheel').hidden=true
 }
 function chooseItem(can){
+ if(can&&looseCan){toggleItemWheel(false);tell("Подойди к баллончику");return}
  itemCan=can;paintTask=null
  toggleItemWheel(false)
- if(can)tell('Баллончик · удерживай F рядом со стеной')
+ if(can)tell(mobile.enabled?'Удерживай «Рисовать» у стены 5 секунд':'Баллончик · удерживай F рядом со стеной')
 }
 function syncItemWheel(){
  el('pickHand').setAttribute('aria-pressed',String(!itemCan))
@@ -238,14 +255,14 @@ function sprayHandPosition(){
  return [X+(hand[0]*sin(heading)+hand[1]*cos(heading))*.01,renderHeight()+hand[2]*.01,Z+(hand[0]*cos(heading)-hand[1]*sin(heading))*.01]
 }
 function drawSpray(eye,front,right,up,lens){
- if(!sprayRenderer||!itemCan&&!paintMarks.length&&!paintTask)return
+ if(!sprayRenderer||!itemCan&&!looseCan&&!paintMarks.length&&!paintTask)return
  const {p,uniform:u,can,layer}=sprayRenderer
  g.useProgram(p)
  g.uniform3fv(u.eye,eye);g.uniform3fv(u.front,front);g.uniform3fv(u.right,right);g.uniform3fv(u.up,up);g.uniform2fv(u.lens,lens)
  let hand
- if(itemCan&&!inspect){
-  hand=sprayHandPosition()
-  g.uniform1i(u.effect,0);g.uniform3fv(u.itemOrigin,[hand[0],hand[1]-.073,hand[2]])
+ if(looseCan||itemCan&&!inspect){
+  if(!looseCan)hand=sprayHandPosition()
+  g.uniform1i(u.effect,0);g.uniform3fv(u.itemOrigin,looseCan||[hand[0],hand[1]-.073,hand[2]])
   g.uniform3fv(u.itemAxesX,[cos(heading),0,-sin(heading)]);g.uniform3fv(u.itemAxesY,[0,1,0]);g.uniform3fv(u.itemAxesZ,[sin(heading),0,cos(heading)])
   g.bindVertexArray(can.vao);g.drawArrays(g.TRIANGLES,0,can.count)
  }

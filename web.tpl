@@ -1,6 +1,6 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shanghai Dragons · Сектор 101</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#14202b;color:white;overflow:hidden;font:15px "Segoe UI",sans-serif}canvas{display:block}#world{width:100vw;height:100vh;cursor:grab}aside,header,footer,#ask,#msg{position:fixed;pointer-events:none;text-shadow:0 1px 5px #142130}header{top:5%;left:4%;display:flex;align-items:center;gap:15px}#crest{width:31px;height:31px;border:4px solid orange;transform:rotate(45deg);background:#142333;box-shadow:0 0 0 4px #192334,inset 0 0 0 6px #192334,inset 0 0 0 10px orange}section{width:clamp(110px,16vw,280px);background:#192334da;padding:6px;transform:skew(-20deg)}i{display:block;background:linear-gradient(#ff8271,#dc3432);height:9px}#st{background:linear-gradient(#73edff,#25a3ce);height:7px;margin-top:6px}aside{right:3%;top:4%;text-align:center;font-weight:600}#map{width:clamp(100px,13vw,216px);border:3px solid #fff9;border-radius:50%;box-shadow:0 1px 10px #1238;margin-bottom:9px}footer{opacity:0;transition:opacity .3s;bottom:4%;left:3%;background:#102130cc;padding:12px 19px;border-radius:9px;line-height:1.75;font-size:13px}footer.tutorial{opacity:1}b{color:#ffd27c}#ask,#msg{left:50%;transform:translateX(-50%);background:#152434db;border-radius:20px;padding:9px 20px;white-space:nowrap}#ask{bottom:12%}#msg{top:6%}#msg:empty,#ask:empty{display:none}.hide header,.hide aside,.hide footer,.hide #msg,.hide #ask{display:none}body.kiosk>*:not(#world){visibility:hidden!important}</style>
-<canvas id="world"></canvas><header><div id="crest"></div><section><i></i><i id="st"></i></section></header><aside><canvas width="320" height="320" id="map"></canvas><span id="area">Южная аллея</span></aside>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Shanghai Dragons · Сектор 101</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#14202b;color:white;overflow:hidden;font:15px "Segoe UI",sans-serif}canvas{display:block}#world{width:100vw;height:100vh;cursor:grab}aside,footer,#ask,#msg{position:fixed;pointer-events:none;text-shadow:0 1px 5px #142130}aside{right:3%;top:4%;text-align:center;font-weight:600}#map{width:clamp(100px,13vw,216px);border:3px solid #fff9;border-radius:50%;box-shadow:0 1px 10px #1238;margin-bottom:9px}footer{opacity:0;transition:opacity .3s;bottom:4%;left:3%;background:#102130cc;padding:12px 19px;border-radius:9px;line-height:1.75;font-size:13px}footer.tutorial{opacity:1}b{color:#ffd27c}#ask,#msg{left:50%;transform:translateX(-50%);background:#152434db;border-radius:20px;padding:9px 20px;white-space:nowrap}#ask{bottom:12%}#msg{top:6%}#msg:empty,#ask:empty{display:none}.hide aside,.hide footer,.hide #msg,.hide #ask{display:none}body.kiosk>*:not(#world){visibility:hidden!important}</style>
+<canvas id="world"></canvas><aside><canvas width="320" height="320" id="map"></canvas><span id="area">Южная аллея</span></aside>
 <footer id="info" class="tutorial"><b>WASD</b> движение　 <b>Shift</b> бег　 <b>Пробел</b> прыжок<br><b>Мышь</b> перетащить камеру　 <b>E</b> действие　 <b>H</b> интерфейс<br><b>1</b> аллея　 <b>2</b> паркур　 <b>3</b> вход　 <b>4</b> раздевалка　 <b>V</b> осмотр　 <b>R</b> возврат　 <b>F1</b> помощь　 <b>Tab</b> предметы　 <b>F</b> рисовать</footer><div id="ask"></div><div id="msg"></div>
 <style>
 #itemWheel[hidden]{display:none}
@@ -42,6 +42,7 @@
 <div id="mascotJournal" class="mascot-overlay" role="dialog" aria-modal="true" aria-label="Журнал заданий" hidden>
  <b>ЖУРНАЛ ЗАДАНИЙ</b><p id="mascotJournalText"></p><small>J / Esc · закрыть</small>
 </div>
+MOBILE_LAYOUT
 <script>
 GEO_CODE
 const el=id=>document.getElementById(id),canvas=el('world'),g=canvas.getContext('webgl2',{antialias:true,alpha:false})
@@ -55,7 +56,7 @@ function program(v,f){
 }
 const light=`vec3 sun=normalize(vec3(-.87,.69,.25));vec3 shadowPos(vec3 a){vec3 q=a-vec3(0,7,33);vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,q)/88.,dot(cross(r,sun),q)/88.,-dot(sun,q)/185.);}vec3 localPos(vec3 p){vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,p)/3.,dot(cross(r,sun),p)/3.,-dot(sun,p)/6.);}`
 let vs=`layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 col;layout(location=3) in float kind;layout(location=4) in vec4 ids;layout(location=5) in vec4 weights;
-uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,iceSlide,home,away;uniform vec4 bays;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[16];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
+uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,iceSlide,home,away;uniform vec4 bays;uniform vec2 printDirection;uniform vec4 cabinetPose;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[16];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
 out vec3 P,N,baseColor;flat out float K;
 `+light+`
 vec3 skin(vec4 v){
@@ -80,15 +81,19 @@ void main(){
  mat2 rotate=mat2(cos(a),-sin(a),sin(a),cos(a));
  P.xz=rotate*P.xz+part.xz;N.xz=rotate*N.xz;P.y+=part.y;K=kind==455.?95.:88.;
  }else if(kind>=500.){
-  if(kind<516.){baseColor.x=(col.x+float(int(kind)-500==int(kioskState.x)))*.5;K=500.;}
+  if(kind>=550.){
+   mat2 axes=mat2(cabinetPose.zw,cabinetPose.w,-cabinetPose.z);
+   P.xz=cabinetPose.xy+axes*p.xz;P.y+=3.63;N.xz=axes*n.xz;
+   if(kind==560.){K=540.;baseColor=col*(.92+.08*sin(clock*5.));}
+  }else if(kind<516.){baseColor.x=(col.x+float(int(kind)-500==int(kioskState.x)))*.5;K=500.;}
   else if(kind<536.){
    if(int(kind)-520!=int(kioskState.y))K=49.;
-   else{float angle=floor((kind-520.)*.5)*.78539816;P.xz+=vec2(sin(angle),-cos(angle))*.147*kioskState.z;K=520.;}
+   else{P.xz+=printDirection*.147*kioskState.z;K=520.;}
   }else if(kind<548.){
    float signal=scanLights[int(kind)-540];
    baseColor=signal>0.?vec3(.08,1.,.34):signal<0.?vec3(1.,.025,.01):vec3(.15,.55,1.);
    K=540.;
-  }else if(kind>=560.){K=540.;baseColor=vec3(.025,.39,1.)*(.86+.14*sin(clock*5.));}
+  }
  }else if(kind>=100.){
  int id=int(floor((kind-100.)*.1+.001));
  vec4 actor=npcPose[id],gait=npcGait[id];
@@ -129,15 +134,9 @@ float occ(sampler2D t,vec3 q,float size,float bias){
 void main(){
  vec3 C=K==-1.?texture(longAtlas,baseColor.xy).rgb:baseColor;
  if(K==49.)discard;
- if(K==500.){color=texture(kioskMap,C.xy);return;}
+ if(K==500.){color=texture(kioskMap,C.xy,-.55);return;}
  if(K==540.){color=vec4(C,1.);return;}
  if(K==520.&&C.z<.1){color=texture(stockMap,vec2(C.x,C.y*.499));return;}
- if(K==553.){color=texture(stockMap,vec2(C.x,.501+.498*C.y));return;}
- if(K==552.){
-  vec2 q=C.xy-vec2(.18,.5);
-  float wave=step(.02,mod(length(q),.13))*step(.07,mod(length(q),.13));
-  color=vec4(vec3(.18+.74*wave*step(abs(q.y),q.x*.85)*step(length(q),.68)),1.);return;
- }
  if(K>=520.){
   vec3 viewDir=normalize(eye-P),normal=faceforward(normalize(N),-viewDir,normalize(N));
   float metal=K==550.?.56:.03,rough=K==551.?.17:.44;
@@ -146,7 +145,7 @@ void main(){
   float a=pow(rough,4.);
   vec3 F=mix(vec3(.04),C,metal)+(1.-mix(vec3(.04),C,metal))*pow(1.-nv,5.);
   vec3 reflection=F*(.27+.38*max(0.,reflect(-viewDir,normal).y)+min(1.6,a/(3.14159*pow(nh*nh*(a-1.)+1.,2.))));
-  if(K==551.&&abs(P.y-4.267)<.043)reflection+=vec3(.01,.08,.52)*exp(-abs(P.y-4.267)*78.);
+
   color=vec4(C*(.78+.22*normal.y+.035*hash(floor(P.xy*740.)))+reflection,1.);return;
  }
  if(K==95.){

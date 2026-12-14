@@ -22,6 +22,16 @@ function tunnelAt(sectors,x,z,margin=0){
  }
  return null
 }
+// Mount a pair on the third wall facet after each sector entrance.
+// Use the actual chord of the 256-sided elliptical wall, not the sector radial.
+function ticketMount(s,i){
+ const step=2*Math.PI/256,a=s.angle+3*step
+ const r=49.5*Math.cos(step/2),dx=1.22*Math.cos(a),dz=Math.sin(a)
+ const length=Math.hypot(dx,dz),tx=dx/length,tz=dz/length
+ const offset=i===0?-.34:.34
+ return {x:1.22*r*Math.sin(a)+offset*tx+.205*tz,
+  z:144-r*Math.cos(a)+offset*tz-.205*tx,tx,tz,angle:Math.atan2(tz,tx),id:s.id*2+i}
+}
 function foyerLayout(){
  return Array.from({length:8},(_,id)=>{
   let angle=id*Math.PI/4, tangent=[Math.cos(angle),Math.sin(angle)]
@@ -479,69 +489,30 @@ for(const s of sectors){
   solid(0xabb7bb,side*.18,44.32,4.63,.18,.07,.07)
   solid(0x9caab1,side*.18,44.12,4.63,.18,.07,.07)
  }
- for(const u of [3.51,4.65]){
-  const id=s.id*2+Number(u>4),origin=p(u,50.12,3.63)
-  const normal=[sin(s.angle),0,-cos(s.angle)]
+ for(let i=0;i<2;i++){
+  const {id,x,z,tx,tz}=ticketMount(s,i),origin=[x,3.63,z]
+  const tangent=[tx,0,tz],normal=[tz,0,-tx]
   const at=(x,y,d)=>add(add(origin,mul(tangent,x)),[normal[0]*d,y,normal[2]*d])
   function block(c,x,y,d,w,h,b,k=550){
    mode=k
    cube(c,at(x,y,d),mul(tangent,w),[0,h,0],mul(normal,-b))
   }
-  function panel(x,y,d,w,h,k,side=0){
-   const start=v.length
-   mode=k
-   for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
-    const pt=side?at(side*.34,y+(.5-b)*h,(a-.5)*w*side):at(x+(a-.5)*w,y+(.5-b)*h,d)
-    v.push(...pt,...(side?mul(tangent,side):normal),a,b,0,k)
-   }
-   const i=start/10
-   idx.push(i,i+1,i+2,i,i+2,i+3)
+  // The GLB bezel is tilted back 5.93 degrees. Keep the live panel just above it.
+  const tilt=.103454,start=v.length/10
+  for(const [a,b] of [[0,0],[1,0],[1,1],[0,1]]){
+   const h=(.5-b)*.704
+   v.push(...at(-.058+(a-.5)*.414,1.2693+h*cos(tilt),.179-h*sin(tilt)),
+    normal[0]*cos(tilt),sin(tilt),normal[2]*cos(tilt),a,b,0,500+id)
   }
-  // Rounded extruded powder-coated shell. Local coordinates in metres.
-  mode=550
-  const rim=[]
-  for(let q=0;q<4;q++)for(let j=0;j<=4;j++){
-   const a=(q+j/4)*PI/2
-   rim.push([(q===0||q===3?.2955:-.2955)+.044*cos(a),(q<2?1.706:.092)+.044*sin(a)])
-  }
-  rim.forEach(([x,y],i)=>{
-   const [a,b]=rim[(i+1)%rim.length]
-   face(0xff6309,at(x,y,-.204),at(a,b,-.204),at(a,b,.16),at(x,y,.16))
-   for(const z of [-.204,.16])face(0xff6309,at(0,.88,z),at(x,y,z),at(a,b,z))
-  })
-  block(0x98989a,0,.024,0,.68,.048,.42)
-  block(0x081d3a,0,.866,.167,.616,1.63,.014)
-  block(0x030711,0,1.193,.179,.536,.888,.014,551)
-  panel(0,1.19,.187,.442,.786,500+id)
-  block(0x425473,0,1.61,.189,.014,.014,.005)
-  block(0x031125,0,.395,.175,.587,.686,.004)
-  block(0x0b2548,0,.395,.179,.58,.68,.004)
-  block(0x96999b,.24,.31,.184,.028,.028,.006)
-  block(0x171820,.24,.31,.188,.005,.014,.003)
-  block(0x060810,0,.623,.186,.32,.084,.01,551)
-  block(0x126bff,0,.637,.192,.204,.008,.003,560+id)
-  block(0xc9c5bd,.228,.77,.193,.112,.14,.026)
-  block(0x333541,.228,.77,.207,.104,.132,.004,551)
-  panel(.228,.77,.21,.096,.114,552)
-  block(0x187eff,.228,.706,.2095,.092,.008,.001,560+id)
-  block(0xfff3d9,0,.617,.115,.174,.003,.144,520+id)
+  idx.push(start,start+1,start+2,start,start+2,start+3)
+  block(0xfff3d9,0,.732,.153,.135,.002,.144,520+id)
   const paper=v.length
-  face(white,at(-.087,.6186,.043),at(.087,.6186,.043),at(.087,.6186,.187),at(-.087,.6186,.187))
+  face(white,at(-.0675,.7332,.081),at(.0675,.7332,.081),at(.0675,.7332,.225),at(-.0675,.7332,.225))
   for(let j=0;j<4;j++){
    v[paper+10*j+6]=j===1||j===2?1:0
    v[paper+10*j+7]=j<2?0:1
    v[paper+10*j+8]=0
   }
-  for(const side of [-1,1]){
-   panel(0,.978,0,.31,.45,553,side)
-   const edge=(z,y)=>at(side*.34,y,z)
-   mode=550
-   face(0x071e3c,edge(-.199,.05),edge(.159,.05),edge(.159,.112),edge(-.199,.508))
-   face(0xffb521,edge(-.199,.535),edge(.159,.139),edge(.159,.159),edge(-.199,.555))
-   for(let j=0;j<5;j++)block(0x251a19,side*.339,1.53+j*.018,-.015,.002,.006,.18)
-  }
-  block(0x10213a,0,.87,-.207,.568,1.51,.006)
-  for(const y of [.23,1.49])for(let i=0;i<5;i++)block(0x030914,0,y+.016*i,-.2095,.38,.006,.001)
  }
  mode=42
  solid(0x7d8b94,1.33,48.16,3.63,.33,1.01,1.1)

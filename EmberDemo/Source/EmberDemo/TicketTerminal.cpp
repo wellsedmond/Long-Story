@@ -115,11 +115,15 @@ TSharedRef<SWidget> UArenaTerminalWidget::RebuildWidget()
   auto& Plate=bShop?ShopArt:TicketArt;
   if(!Plate.IsValid())Plate=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/(bShop?TEXT("EmberData/Shop.jpg"):TEXT("EmberData/Terminal.png")));
   Art->SetBrushFromTexture(Plate.Get());
-  Place(Root,Art,0,0,540,960);
+  const float Density=bShop?1.f:2.f;
+  auto Layout=[&](UWidget* Widget,float X,float Y,float W,float H){
+   Place(Root,Widget,X*Density,Y*Density,W*Density,H*Density);
+  };
+  Layout(Art,0,0,540,960);
   auto Label=[&](float X,float Y,float W,float H,int32 Size){
    auto* Text=WidgetTree->ConstructWidget<UTextBlock>();
-   Place(Root,Text,X,Y,W,H);
-   FSlateFontInfo Font=Text->GetFont();Font.Size=Size;Text->SetFont(Font);
+   Layout(Text,X,Y,W,H);
+   FSlateFontInfo Font=Text->GetFont();Font.Size=FMath::RoundToInt(Size*Density);Text->SetFont(Font);
    Text->SetJustification(ETextJustify::Center);
    Text->SetVisibility(ESlateVisibility::HitTestInvisible);
    return Text;
@@ -130,7 +134,7 @@ TSharedRef<SWidget> UArenaTerminalWidget::RebuildWidget()
   DateLabel->SetJustification(ETextJustify::Right);
   auto Button=[&](float Y,float H){
    auto* B=WidgetTree->ConstructWidget<UButton>();
-   Place(Root,B,24,Y,492,H);
+   Layout(B,24,Y,492,H);
    FButtonStyle Style;
    FSlateBrush Clear;Clear.DrawAs=ESlateBrushDrawType::NoDrawType;
    Style.SetNormal(Clear);
@@ -150,7 +154,7 @@ TSharedRef<SWidget> UArenaTerminalWidget::RebuildWidget()
   Match->OnClicked.AddDynamic(this,&UArenaTerminalWidget::BuyMatch);
   auto* Cover=WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(),TEXT("StatusCover"));
   Cover->SetColorAndOpacity(FLinearColor(.002,.009,.027,1));
-  Place(Root,Cover,0,158,540,448);
+  Layout(Cover,0,158,540,448);
   Status=Label(0,320,540,210,21);
   Price=Label(0,611,540,45,16);
   Refresh();
@@ -183,7 +187,7 @@ AArenaTicket::AArenaTicket()
  auto* Card=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PrintedTicket"));
  SetRootComponent(Card);Card->SetStaticMesh(Cube());
  Card->SetCollisionEnabled(ECollisionEnabled::NoCollision);
- Card->SetRelativeScale3D(FVector(.144,.174,.003));
+ Card->SetRelativeScale3D(FVector(.144,.135,.002));
 }
 
 ATicketTerminal::ATicketTerminal()
@@ -194,24 +198,25 @@ ATicketTerminal::ATicketTerminal()
  Cabinet=CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("Cabinet"));
  Cabinet->SetupAttachment(Box);Cabinet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
  Display=CreateDefaultSubobject<UWidgetComponent>(TEXT("TouchDisplay"));
- Display->SetupAttachment(Box);Display->SetRelativeLocation(FVector(18.75,0,31.5));
- Display->SetDrawSize(FVector2D(540,960));Display->SetRelativeScale3D(FVector(.081875));
+ Display->SetupAttachment(Box);Display->SetRelativeLocationAndRotation(FVector(17.9,5.8,39.43),FRotator(5.93,0,0));
+ Display->SetDrawSize(FVector2D(1080,1920));Display->SetRelativeScale3D(FVector(1.,41.4/1080.,70.4/1920.));
  Display->SetWidgetSpace(EWidgetSpace::World);Display->SetWidgetClass(UArenaTerminalWidget::StaticClass());
  Display->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
  Display->SetCollisionResponseToAllChannels(ECR_Ignore);Display->SetCollisionResponseToChannel(ECC_Visibility,ECR_Block);
  Box->SetCollisionResponseToChannel(ECC_Visibility,ECR_Ignore);
  Display->SetRedrawTime(.5f);
  CameraInteractionPoint=CreateDefaultSubobject<USceneComponent>(TEXT("CameraInteractionPoint"));
- CameraInteractionPoint->SetupAttachment(Box);CameraInteractionPoint->SetRelativeLocationAndRotation(FVector(98,0,31.5),FRotator(0,180,0));
+ CameraInteractionPoint->SetupAttachment(Box);CameraInteractionPoint->SetRelativeLocationAndRotation(FVector(90.65,5.8,46.96),FRotator(-5.93,180,0));
  LED=CreateDefaultSubobject<UPointLightComponent>(TEXT("BlueLED"));
- LED->SetupAttachment(Box);LED->SetRelativeLocation(FVector(21,0,-23.8));
- LED->SetLightColor(FLinearColor(.01,.12,1));LED->SetAttenuationRadius(21);LED->SetCastShadows(false);
+ LED->SetupAttachment(Box);LED->SetRelativeLocation(FVector(23,0,-12.7));
+ LED->SetLightColor(FLinearColor(.03,1,.21));LED->SetAttenuationRadius(21);LED->SetCastShadows(false);
 }
 void ATicketTerminal::BeginPlay()
 {
  Super::BeginPlay();
  if(bShop){
   // The actual cabinet is part of Merch.mesh. Align UMG with the tilted GLB screen.
+  Display->SetDrawSize(FVector2D(540,960));
   Display->SetWidgetClass(UMerchTerminalWidget::StaticClass());
   Display->SetRelativeScale3D(FVector(1.,41.4/540.,70.4/960.));
   Display->SetRelativeLocationAndRotation(FVector(18.05,5.8,39.42),FRotator(5.93,0,0));
@@ -226,7 +231,7 @@ void ATicketTerminal::BeginPlay()
  if(!FFileHelper::LoadFileToArray(Data,*(FPaths::ProjectContentDir()/TEXT("EmberData/Terminal.bin"))))return;
  FMemoryReader R(Data);
  int32 Count,Num;R<<Count<<Num;
- if(Count<1||Count>10000||Num<3||Num>30000||Data.Num()!=8+Count*36+Num*4)return;
+ if(Count<1||Count>30000||Num<3||Num>120000||Data.Num()!=8+Count*36+Num*4)return;
  TArray<FVector> P,N;TArray<FColor> Colors;TArray<int32> I;
  for(int32 J=0;J<Count;J++){
   float X,Y,Z,A,B,C,U,V,W;R<<X<<Y<<Z<<A<<B<<C<<U<<V<<W;
@@ -236,8 +241,6 @@ void ATicketTerminal::BeginPlay()
  Cabinet->CreateMeshSection(0,P,I,N,TArray<FVector2D>(),Colors,TArray<FProcMeshTangent>(),false);
 #if WITH_EDITOR
  Cabinet->SetMaterial(0,Surface(false));
- for(int32 Side:{-1,1})
-  Decal(Cabinet,Side<0?1:2,FVector(0,Side*34.0,10.3),FVector(-Side*15.5,0,0),FVector(0,0,22.5),false);
 #else
  Cabinet->SetMaterial(0,LoadObject<UMaterialInterface>(nullptr,TEXT("/Engine/EngineDebugMaterials/VertexColor.VertexColor")));
 #endif
@@ -273,7 +276,7 @@ void ATicketTerminal::Tap(bool bMatch)
  }
  Paper=GetWorld()->SpawnActor<AArenaTicket>(ArenaClass<AArenaTicket>(TEXT("BP_ArenaTicket")),GetActorLocation(),GetActorRotation());
  if(!Paper)return;
- Paper->SetActorScale3D(FVector(.144,.174,.003));
+ Paper->SetActorScale3D(FVector(.144,.135,.002));
 #if WITH_EDITOR
  auto* Print=NewObject<UProceduralMeshComponent>(Paper);
  Print->SetupAttachment(Paper->GetRootComponent());
@@ -293,7 +296,7 @@ void ATicketTerminal::Tick(float Dt)
  if(!Paper)return;
  PrintTime+=Dt;
  const float T=FMath::SmoothStep(.42f,1.3f,PrintTime);
- Paper->SetActorLocation(GetActorTransform().TransformPosition(FVector(11.5+14.7*T,0,-25.8)));
+ Paper->SetActorLocation(GetActorTransform().TransformPosition(FVector(15.3+14.7*T,0,-14.3)));
  if(PrintTime-Dt<1.3f&&PrintTime>=1.3f)Tone(this,430,.18);
  if(PrintTime<1.8f)return;
  if(auto* Hero=User.Get()){

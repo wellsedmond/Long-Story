@@ -1,12 +1,24 @@
+// All sixteen terminals share a single indexed cabinet buffer.
+const ticketShell=(()=>{
+ const bytes=Uint8Array.from(atob('TICKET_CABINET'),c=>c.charCodeAt(0))
+ const end=4+40*new Uint32Array(bytes.buffer,0,1)[0]
+ const indices=new Uint32Array(bytes.buffer,end)
+ const model=vao(bytes.subarray(4,end),indices,[[3,F,false,40,0],[3,F,false,40,12],[3,F,false,40,24],[1,F,false,40,36]])
+ return {model,count:indices.length}
+})()
+function drawTicketShells(eye,front){
+ g.bindVertexArray(ticketShell.model)
+ for(const m of terminals){
+  const x=m.x-eye[0],z=m.z-eye[2]
+  if(x*front[0]+z*front[2]<-2)continue
+  g.uniform4f(loc('cabinetPose'),m.x,m.z,m.tx,m.tz)
+  g.drawElements(g.TRIANGLES,ticketShell.count,g.UNSIGNED_INT,0)
+ }
+}
 
 // Physical axes match the cabinet in geo.js, including the elliptical foyer.
 class BP_TicketTerminal {
- constructor(s,u,id){
-  this.id=id
-  this.angle=s.angle
-  ;[this.x,,this.z]=s.point(u,50.12)
-  this.tx=cos(s.angle);this.tz=sin(s.angle)
- }
+ constructor(s,i){Object.assign(this,ticketMount(s,i))}
  local(x,z){
   const a=x-this.x,b=z-this.z
   return [a*this.tx+b*this.tz,a*this.tz-b*this.tx]
@@ -105,21 +117,19 @@ function stepMachine(dt){
  }
  return true
 }
-function screenDistance(){return .86*max(1,.5625*innerHeight/innerWidth)}
-const shopTilt=.103454
-function shopDistance(){return .78*max(1,.414/.704*innerHeight/innerWidth)}
+const panelTilt=.103454
+function screenDistance(){return .78*max(1,.414/.704*innerHeight/innerWidth)}
 function screenButton(e){
  const a=interaction
  if(!a||a.t<1||a.leaving||a.success)return 0
+ const k=innerHeight*.99/screenDistance()
  if(a.m.shop){
-  const k=innerHeight*.99/shopDistance()
   const x=(e.clientX-innerWidth/2)/(.414*k),y=(e.clientY-innerHeight/2)/(.704*k)-.414
   return hypot(max(0,abs(x)*360-142),max(0,abs(y)*640-17))<=11?3:0
  }
  if(printing)return 0
- const scale=innerHeight*.99/screenDistance()
- const x=.5+(e.clientX-innerWidth/2)/(.442*scale)
- const y=.5+(e.clientY-innerHeight/2)/(.786*scale)
+ const x=.5+(e.clientX-innerWidth/2)/(.414*k)
+ const y=.5+(e.clientY-innerHeight/2)/(.704*k)
  return x<.045||x>.955?0:y>.287&&y<.435?1:y>.465&&y<.608?2:0
 }
 function pressMachine(e){
@@ -141,12 +151,14 @@ function pressMachine(e){
 function machineCamera(eye,front,right,up){
  const a=interaction,m=a.m,t=a.t
  const tilt=printing?.m===m?.32*Math.sin(PI*clamp((printing.time-.55)/1.25,0,1))**2:0
- const target=m.shop?m.point(.1773+shopDistance()*cos(shopTilt),1.2742+shopDistance()*sin(shopTilt)):m.point(.187+screenDistance(),1.19-tilt)
+ const target=m.point((m.shop?.1773:.179)+screenDistance()*cos(panelTilt),
+  (m.shop?1.2742:1.2693)+screenDistance()*sin(panelTilt)-tilt)
+ if(!m.shop){target[0]-=.058*m.tx;target[2]-=.058*m.tz}
  const pivot=[X,Y+1.47,Z]
  const lerp=(p,q,k)=>p.map((x,i)=>x+(q[i]-x)*k)
  const dir=-m.angle-yaw
  const yaw2=yaw+Math.atan2(sin(dir),cos(dir))*smoothKiosk((t-.18)/.77)
- const pitch2=pitch*(1-smoothKiosk(t/.85))+tilt*.62+(m.shop?shopTilt*smoothKiosk((t-.57)/.43):0)
+ const pitch2=pitch*(1-smoothKiosk(t/.85))+tilt*.62+panelTilt*smoothKiosk((t-.57)/.43)
  const from=lerp(eye,pivot,smoothKiosk(t/.57))
  return [lerp(from,target,smoothKiosk((t-.57)/.43)),
   [sin(yaw2)*cos(pitch2),-sin(pitch2),cos(yaw2)*cos(pitch2)],
@@ -160,14 +172,16 @@ function terminalDate(d){
 }
 const terminalArt=new Image(),terminalTex=g.createTexture()
 const sheet=document.createElement('canvas'),pen=sheet.getContext('2d')
-sheet.width=1080;sheet.height=960
+// Keep UI layout in logical pixels and rasterize both atlas halves at 2x.
+sheet.width=2160;sheet.height=1920
+pen.scale(2,2);pen.imageSmoothingQuality='high'
 terminalArt.src='data:image/png;base64,KIOSK_IMAGE'
 let lastPanel=''
 function paintMachines(){
  prepareStock();g.uniform1i(loc('stockMap'),10)
  const a=interaction,[time,date]=terminalDate(new Date())
  const busy=a&&printing?.m===a.m
- const key=[time,date,terminalArt.naturalWidth,a?.hover,a?.press>0,busy&&Math.min(11,Math.floor(printing.time*30)),a?.success,a?.error].join('/')
+ const key=[time,date,terminalArt.naturalWidth,a?.hover,a?.press>0,busy&&Math.min(11,Math.floor(printing.time*30)),!!a,cash,a?.success,a?.error].join('/')
  if(key!==lastPanel){
   lastPanel=key
   for(let i=0;i<2;i++){
@@ -188,7 +202,7 @@ function paintMachines(){
      if(a.success)pen.fillText('Пройдите через турникет.',270,469,492)
     }else{
      if(a.hover){
-      pen.shadowColor='#ffc800';pen.shadowBlur=21;pen.lineWidth=5;pen.strokeStyle='#ffdc00'
+      pen.shadowColor='#ffc800';pen.shadowBlur=42;pen.lineWidth=5;pen.strokeStyle='#ffdc00'
       pen.beginPath();pen.roundRect(24,a.hover===1?276:449,492,a.hover===1?139:129,29);pen.stroke()
       if(a.press>0){pen.fillStyle='#ffdb004d';pen.fill()}
       pen.shadowBlur=0
@@ -201,10 +215,13 @@ function paintMachines(){
    pen.restore()
   }
   g.activeTexture(g.TEXTURE9);g.bindTexture(g.TEXTURE_2D,terminalTex)
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR)
   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,sheet)
   g.generateMipmap(g.TEXTURE_2D);g.activeTexture(g.TEXTURE1)
  }
  g.uniform1i(loc('kioskMap'),9)
+ if(printing)g.uniform2f(loc('printDirection'),printing.m.tz,-printing.m.tx)
  g.uniform3f(loc('kioskState'),a?.m.id??-1,printing?.m.id??-1,printing?smoothKiosk((printing.time-.42)/.88):0)
  g.uniform1fv(loc('scanLights[0]'),sectors.map(s=>s.scanned||s.exitPass?1:s.denied>0?-1:0))
 }

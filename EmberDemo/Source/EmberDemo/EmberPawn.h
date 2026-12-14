@@ -102,8 +102,8 @@ private:
  float VaultT=0,VaultDuration=.75f;
  FVector VaultReach=FVector::ZeroVector,VaultOrigin=FVector::ZeroVector,VaultEnd=FVector::ZeroVector;
  double VaultTop=0;
- bool Fast=false,Grip=false,OnWall=false,Fatigued=false,OpenGate=false;
- float GateT=0,Energy=1,UpInput=0,AcrossInput=0;
+ bool Fast=false,Grip=false,OnWall=false,OpenGate=false;
+ float GateT=0,UpInput=0,AcrossInput=0;
  double SurfaceTop=0;
  FVector WallNormal=FVector::ZeroVector;
  UPROPERTY() TObjectPtr<class AMascotQuest> Mascot;

@@ -514,10 +514,7 @@ void AEmberPawn::UpdatePark(float Dt)
  auto* Move=GetCharacterMovement();
  const FVector Here=GetActorLocation();
  if(Here.Z<-500||FMath::Abs(Here.Y)>9600||Here.X<-2900||Here.X>21800){SetActorLocation(FVector(-2200,0,88));Move->StopMovementImmediately();return;}
- Energy=FMath::Clamp(Energy+Dt*(OnWall?-.19f:Fast&&GetVelocity().Size2D()>285?-.083f:.16f),0.f,1.f);
- if(Energy<=0)Fatigued=true;
- if(Energy>.24f)Fatigued=false;
- Move->MaxWalkSpeed=Fast&&!Fatigued?912.f:428.8f;
+ Move->MaxWalkSpeed=Fast?912.f:428.8f;
  WalkTime+=Dt;MessageT=FMath::Max(0.f,MessageT-Dt);
  for(int32 j=0;j<Crowd.Num();j++){
   int32 Id=j/5,Part=j%5;
@@ -581,7 +578,7 @@ void AEmberPawn::UpdatePark(float Dt)
      SetActorRotation(Inward.Rotation());return;
     }
    }
-   if(Diff>165.01&&!Fatigued&&Grip){
+   if(Diff>165.01&&Grip){
     RequestJump=false;
     if(Hit.Distance<56){SurfaceTop=Top;WallNormal=-Inward;OnWall=true;Move->SetMovementMode(MOVE_Flying);}
    }
@@ -589,7 +586,7 @@ void AEmberPawn::UpdatePark(float Dt)
   if(RequestJump){RequestJump=false;Jump();}
  }
  if(OnWall){
-  if(!Grip||Fatigued){Move->SetMovementMode(MOVE_Falling);OnWall=false;return;}
+  if(!Grip){Move->SetMovementMode(MOVE_Falling);OnWall=false;return;}
   Move->StopMovementImmediately();
   FVector Delta=FVector(0,0,UpInput*215)+FVector(WallNormal.Y,-WallNormal.X,0)*AcrossInput*160;
   if(Here.Z-83>=SurfaceTop-37&&UpInput>0){
@@ -612,10 +609,6 @@ void AEmberHUD::DrawHUD()
  const float W=Canvas->SizeX,H=Canvas->SizeY;
  const float Scale=FMath::Clamp(W/1440.f,.75f,1.8f);
  const FLinearColor Ink(.008f,.017f,.034f,.88f),Gold(1.f,.46f,.06f,1.f);
- DrawRect(Ink,.035f*W,.05f*H,224*Scale,41*Scale);
- DrawRect(Gold,.035f*W,.05f*H,5*Scale,41*Scale);
- DrawRect(FLinearColor(.97f,.057f,.032f,1),.035f*W+14*Scale,.05f*H+9*Scale,201*Scale,10*Scale);
- DrawRect(FLinearColor(.025f,.59f,.86f,1),.035f*W+14*Scale,.05f*H+25*Scale,201*Scale*Hero->Energy,7*Scale);
 
  if(Hero->bJournalOpen || (Hero->Mascot && Hero->Mascot->IsDialogue()))
  {
@@ -662,6 +655,5 @@ void AEmberHUD::DrawHUD()
  else if(Pos.X>10900&&Pos.X<11800&&Hero->TicketState==2)Hint=TEXT("Сектор 101   •   Прямо ко льду, по бокам наверх");
  float TW=0,TH=0;
  GetTextSize(Hint,TW,TH,nullptr,Scale*1.22f);
- DrawRect(Ink,.035f*W,H*.911f,TW+28*Scale,TH+16*Scale);
  DrawText(Hint,FLinearColor::White,.035f*W+14*Scale,H*.911f+8*Scale,nullptr,Scale*1.22f);
 }
