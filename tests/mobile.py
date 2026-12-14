@@ -44,7 +44,7 @@ with sync_playwright() as pw:
     send('Move',(0,x,y-50),(1,230,340))
     send('Start',(0,x,y-50),(1,230,340),center('touchJump',2))
     js('advance(10)')
-    assert js('mobile.y>.98 && yaw>.2 && pitch>.1 && !ground && Z>-21.4')
+    assert js('mobile.y>.98 && yaw>.2 && pitch>.1 && !ground && Z>-21.35')
     send('End')
     assert js('!mobile.y && !keys.Space')
     tap('touchJump')
@@ -72,7 +72,9 @@ with sync_playwright() as pw:
     _,x,y=center('stick',0)
     send('Start',(0,x,y))
     send('Move',(0,x+40,y))
+    initial_x=js('X')
     js('advance(12)')
+    assert js('prev===1') and abs(js('X')-initial_x-6.704*.12)<.001
     assert js('yaw>.5 && yaw<1.3')
     js('advance(85)')
     assert js('Math.abs(yaw-PI/2)<.01')

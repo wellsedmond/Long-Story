@@ -212,11 +212,11 @@ void AEmberPawn::Tick(float Dt)
  (At.X>11840&&At.X<12760&&FMath::Abs(At.Y)<200)||
  (At.X>10280&&At.X<11400&&FMath::Abs(FMath::Abs(At.Y)-650)<180));
  const bool GoingUp=Tier?Radial>0:(At.X<8200)==(GetVelocity().X>0);
- const int State=ActiveTerminal&&!LeavingTerminal&&TerminalBlend<.62f?1:RollTime>0?6:Vaulting?5:OnWall?4:GetCharacterMovement()->IsFalling()?3:(Speed<5?0:(Steps?(GoingUp?7:8):(Speed<490?1:2)));
+ const int State=ActiveTerminal&&!LeavingTerminal&&TerminalBlend<.62f?1:RollTime>0?6:Vaulting?5:OnWall?4:GetCharacterMovement()->IsFalling()?3:(Speed<5?0:(Steps?(GoingUp?7:8):1));
  if(State!=Prev){if(State==3 || Prev==3 || State==0)Phase=0;Prev=State;}
  const int Start[]={0,73,104,125,150,183,206,234,259};
  const int Length[]={72,30,20,24,32,22,27,24,24};
- float Rate=ActiveTerminal?1.5f:OnWall?((FMath::Abs(UpInput)+FMath::Abs(AcrossInput)>0)?1.5f:0.f):State==1?Speed/210.f:(State==2?Speed/445.f:1.f);
+ float Rate=ActiveTerminal?1.5f:OnWall?((FMath::Abs(UpInput)+FMath::Abs(AcrossInput)>0)?1.5f:0.f):State==1?Speed/210.f:1.f;
  if(State>=7)Rate=Speed>490?2.52f:1.81f;
  Phase+=Dt*30*Rate/Length[State];
  Phase=RollTime>0?FMath::Min(.9999f,1.f-RollTime/.9f):Vaulting?FMath::Min(.9999f,VaultT):State==3?FMath::Min(Phase,0.9999f):FMath::Frac(Phase);
@@ -514,7 +514,7 @@ void AEmberPawn::UpdatePark(float Dt)
  auto* Move=GetCharacterMovement();
  const FVector Here=GetActorLocation();
  if(Here.Z<-500||FMath::Abs(Here.Y)>9600||Here.X<-2900||Here.X>21800){SetActorLocation(FVector(-2200,0,88));Move->StopMovementImmediately();return;}
- Move->MaxWalkSpeed=Fast?912.f:428.8f;
+ Move->MaxWalkSpeed=Fast?670.4f:428.8f;
  WalkTime+=Dt;MessageT=FMath::Max(0.f,MessageT-Dt);
  for(int32 j=0;j<Crowd.Num();j++){
   int32 Id=j/5,Part=j%5;
@@ -573,7 +573,7 @@ void AEmberPawn::UpdatePark(float Dt)
     if(Goal.Z>=Here.Z-34&&Goal.Z<=Top+87&&!GetWorld()->OverlapBlockingTestByChannel(Goal,FQuat::Identity,ECC_Pawn,Shape,Params)){
      RequestJump=false;Vaulting=true;VaultT=0;VaultTop=Top;VaultOrigin=Here;VaultEnd=Goal;
      VaultReach=Hit.ImpactPoint-Here-Inward*49.;VaultReach.Z=0;
-     VaultDuration=(Fast?.53f:.69f)+float(Diff)*.0015f+(Narrow?.11f:0.f);
+     VaultDuration=(Fast?.61f:.69f)+float(Diff)*.0015f+(Narrow?.11f:0.f);
      StopJumping();Move->StopMovementImmediately();Move->SetMovementMode(MOVE_Flying);
      SetActorRotation(Inward.Rotation());return;
     }

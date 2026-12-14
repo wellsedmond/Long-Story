@@ -390,9 +390,9 @@ function tick(dt){
  if(paintTask||mascotLocks()||kickLeft>0)jump=false
  const analog=!forward&&!side&&!locked&&!paintTask&&!wheelOpen&&!orderMenu&&!mascotLocks()&&kickLeft<=0
  if(analog){forward=mobile.y;side=mobile.x}
- const mag=hypot(forward,side),run=analog?mag>.54:keys.ShiftLeft||keys.ShiftRight
+ const mag=hypot(forward,side),fastWalk=analog?mag>.64:keys.ShiftLeft||keys.ShiftRight
  // dx and dz retain stick magnitude, so the final velocity is proportional to travel.
- let speed=mag?(analog||run?9.12:4.288):0
+ let speed=mag?(analog||fastWalk?6.704:4.288):0
  const basis=analog&&mobile.enabled?mobile.follow(dt):yaw
  let dx=(sin(basis)*forward+cos(basis)*side)/max(1,mag),dz=(cos(basis)*forward-sin(basis)*side)/max(1,mag)
  if(roll){speed=2.66*sin(PI*roll/.9);dx=sin(heading);dz=cos(heading)}
@@ -411,7 +411,7 @@ function tick(dt){
   }
  }
  let beforeStair=stairPath(X,Z)
- if(beforeStair&&ground&&!roll)speed=min(speed,run?3.58:2.06)
+ if(beforeStair&&ground&&!roll)speed=min(speed,fastWalk?2.82:2.06)
  let wall=colliders.find(b=>b[6]===2&&inside(b,X+.58*sin(heading),Z+.58*cos(heading))&&b[1]+b[4]>Y+.32)
  let low=wall&&wall[1]+wall[4]-Y<=1.65001
  if(!roll&&!vault&&!climbing&&wall&&(keys.Space||jump)&&forward>0){
@@ -423,7 +423,7 @@ function tick(dt){
  let x=X+ux*(gap+step),z=Z+uz*(gap+step)
  let y=depth<=1.26?floor(x,z,top):top
  if(gap>0&&sin(heading)*ux+cos(heading)*uz>.53&&y>=Y-.34&&!colliders.some(q=>q!==b&&inside(q,x,z)&&q[1]+q[4]>y+.1&&q[1]<y+1.62)){
- vault={a:X,b:Z,h:Y,x,z,y,top,gap,t:0,d:(run?.53:.69)+.15*(top-Y)+.11*(depth<=1.26),angle:Math.atan2(ux,uz)}
+ vault={a:X,b:Z,h:Y,x,z,y,top,gap,t:0,d:(fastWalk?.61:.69)+.15*(top-Y)+.11*(depth<=1.26),angle:Math.atan2(ux,uz)}
  ground=false;vy=0}
  }else if(!low&&wall[4]>1.65){ledge=wall;climbing=true;vy=0}
  }
@@ -527,10 +527,11 @@ function tick(dt){
  let advance=st&&beforeStair?st[0]-beforeStair[0]:0
  let stairs=ground&&mag&&st&&abs(advance)>.0001
  let uphill=advance>0
- let state=interaction&&!interaction.leaving&&interaction.t<.62?1:roll?6:vault?5:climbing?4:!ground?3:!mag?0:stairs?(uphill?7:8):run?2:1
+ let state=interaction&&!interaction.leaving&&interaction.t<.62?1:roll?6:vault?5:climbing?4:!ground?3:!mag?0:stairs?(uphill?7:8):1
  dxVisual+=(Number(!!stairs)-dxVisual)*min(1,dt*19)
  if(state!==prev){phase=0;prev=state}
- phase+=dt*[.416,1.78,2.62,1.23,mag?1.46:0,1,1,run?3.15:2.26,run?3.15:2.26][state];phase=state===3?min(.999,phase):phase%1
+ const cadence=interaction?1.78:1.78*speed*min(1,mag)/4.288
+ phase+=dt*[.416,cadence,0,1.23,mag?1.46:0,1,1,fastWalk?2.705:2.26,fastWalk?2.705:2.26][state];phase=state===3?min(.999,phase):phase%1
  if(state>=7)phase=((uphill?st[0]:-st[0])*.5+2.25)%1
  if(phase<0)phase+=1
  if(vault)phase=min(.999,vault.t)
