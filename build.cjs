@@ -1,4 +1,4 @@
-const fs=require('fs');let page=fs.readFileSync('web.tpl','utf8')+fs.readFileSync('spray.tpl','utf8')+fs.readFileSync('mascot.tpl','utf8')+fs.readFileSync('terminal.tpl','utf8')+fs.readFileSync('merch.tpl','utf8')+fs.readFileSync('play.tpl','utf8');page=page.replace('MOBILE_LAYOUT',()=>fs.readFileSync('mobile.html','utf8'))
+const fs=require('fs');let page=fs.readFileSync('web.tpl','utf8')+fs.readFileSync('spray.tpl','utf8')+fs.readFileSync('mascot.tpl','utf8')+fs.readFileSync('terminal.tpl','utf8')+fs.readFileSync('merch.tpl','utf8')+fs.readFileSync('arena.tpl','utf8').replace('ARENA_MODELS',()=>fs.readFileSync('Tools/Arena/arena.mesh').toString('base64'))+fs.readFileSync('play.tpl','utf8');page=page.replace('MOBILE_LAYOUT',()=>fs.readFileSync('mobile.html','utf8'))
  .replace('MOBILE_CONTROLLER',()=>fs.readFileSync('mobile.js','utf8'))
 let src=fs.readFileSync('people-data.js','utf8')+fs.readFileSync('food.js','utf8')+'\n'+fs.readFileSync('geo.js','utf8').replaceAll('DRAGON_ROWS',fs.readFileSync('logo.json','utf8'));
 // Four angular midpoints on the elliptical concourse. Both clients use the same poses.

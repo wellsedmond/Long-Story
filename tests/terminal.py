@@ -88,8 +88,8 @@ with sync_playwright() as pw:
     page.mouse.click(425,245)
     assert js('!printing&&issuedTicket&&cash===29500')
     page.keyboard.press('e')
-    js('advance(110);reset(3);entered=true;Y=3.63;X=0;Z=95.1;action();advance(50)')
-    assert js('!issuedTicket&&sectors[0].scanned&&sectors[0].open===1&&!lobbyBlocked(0,Y,95.86)')
+    js('advance(110);reset(3);entered=true;Y=3.63;X=.57;Z=95.1;action();advance(50)')
+    assert js('!issuedTicket&&sectors[0].scanned&&sectors[0].open===1&&!lobbyBlocked(.57,Y,95.86)&&lobbyBlocked(-.57,Y,95.86)&&lobbyBlocked(0,Y,95.86)')
     js('scanPass(sectors[1])')
     assert js('!sectors[1].scanned&&cash===29500')
     js("yaw=0;keys.KeyW=1;advance(50);keys={}")
@@ -125,6 +125,30 @@ with sync_playwright() as pw:
     assert js("localStorage.getItem('long.arena.pass.v1')===null")
     js("X=0;Z=95.1;action()")
     assert js("lobbyBlocked(0,Y,95.86)&&notice==='Необходим билет для прохода'")
+    # Number each sector row from 1, including blocks separated by aisles.
+    assert js("""()=>{
+      const rows=new Map(),models=new Set()
+      for(const {sector,row,pose,model,size} of scene.seatGroups){
+        const key=sector*100+row
+        if(pose[6] !== (rows.get(key)||0)+1 || ![2,4].includes(size))return false
+        rows.set(key,pose[6]+size-1)
+        models.add(model)
+      }
+      return models.size===4 && rows.size>=8*32 && Math.max(...rows.values())<=256
+    }""")
+    assert js("""()=>{
+      for(const s of sectors)for(const lane of [-1,1]){
+        const blocked=u=>{const [x,y,z]=s.point(u,48.14);return lobbyBlocked(x,y,z)}
+        ;[X,Y,Z]=s.point(lane*.57,49.19)
+        if(!blocked(.57)||!blocked(-.57)||sectorInteraction()?.lane!==lane)return false
+        issuedTicket=true
+        action()
+        for(let i=0;i<50;i++)tick(.01)
+        if(issuedTicket||!s.scanned||s.lane!==lane||blocked(lane*.57)||!blocked(-lane*.57))return false
+        s.open=0;s.scanned=false
+      }
+      return true
+    }""")
     browser.close()
 server.shutdown()
-print('PASS: 16 kiosks, clock, input, external URL, print, scan, single use and reload reset')
+print('PASS: 16 gate lanes, sector seat numbers, 16 kiosks, clock, input, external URL, print, scan, single use and reload reset')

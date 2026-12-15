@@ -430,7 +430,7 @@ function vao(v,i,attrs){
  attrs.forEach(([n,t,norm,stride,offset],j)=>{g.enableVertexAttribArray(j);g.vertexAttribPointer(j,n,t,norm,stride,offset)})
  return a
 }
-const scene=district(),F=g.FLOAT,U=g.UNSIGNED_BYTE
+const scene=district(true),F=g.FLOAT,U=g.UNSIGNED_BYTE
 const insideStart=scene.groups.find(q=>q[0]==='TicketHall')[2],insideEnd=scene.groups.find(q=>q[0]==='Crowd')[2]
 let land=vao(scene.v,scene.idx,[[3,F,false,40,0],[3,F,false,40,12],[3,F,false,40,24],[1,F,false,40,36]])
 let raw=Uint8Array.from(atob('BODY_DATA'),x=>x.charCodeAt(0)),[nv,ni]=new Int32Array(raw.buffer,0,2),off=8+nv*48

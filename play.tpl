@@ -98,7 +98,7 @@ function sectorInteraction(){
  if(!s)return null
  const [u,r]=sectorCoords(s,X,Z)
  if(s.exitPass)return null
- if(abs(u)<1.29&&r>=48.14&&r<49.5&&!s.scanned)return {s,kind:'scan',hint:'E   Приложить билет к турникету'}
+ if(abs(u)<1.29&&r>=48.14&&r<49.5&&!s.scanned)return {s,lane:u<0?-1:1,kind:'scan',hint:'E   Приложить билет к турникету'}
  if(abs(u)<1.46&&r>45.1&&r<47.7&&!s.cleared)return {s,kind:'check',hint:'E   Показать билет стюарду'}
 
  return null
@@ -125,7 +125,9 @@ function lobbyBlocked(x,y,z,camera=false){
  if(path){
   const {s,u,r:d}=path
   if(camera&&d<49.53&&y>6.58)return true
-  if(abs(d-48.14)<.31&&(abs(u)>1.10||s.open<.92))return true
+  const depth=d-48.14,pad=camera?.11:.26
+  if(abs(depth)<.69+pad&&abs(abs(u)-.57)>.48-pad)return true
+  if(abs(depth)<.03+pad&&(s.open<.92||!s.exitPass&&s.lane!==Math.sign(u)))return true
   if(d<46.32&&!s.cleared&&!s.exitPass)return true
   if(y<6.26&&abs(d-44.22)<3.15&&sectorDoorHit(s,x,z,s.swing,camera?.155:.31))return true
   if(hypot(u-s.stewardU,d-46.62)<.40)return true
@@ -192,7 +194,7 @@ function action(){
  if(check){
   const {s,kind}=check
   if(kind==='buy')startMachine(check.machine)
-  else if(kind==='scan')scanPass(s)
+  else if(kind==='scan')scanPass(s,check.lane)
   else if(!s.scanned)tell('Необходим билет для прохода')
   else if(kind==='check'){s.cleared=true;tell('Стюард проверил билет. Проход открыт')}
 
@@ -689,6 +691,7 @@ function draw(){heroPass();
  drawTicketShells(eye,front)
  g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView&&(!interaction||interaction.t<.44))g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
  const lens=locker()?(closeView?1.45:1.55):1.98
+ drawArena(eye,front,right,up,[lens*h/w,lens])
  drawMerch(eye,front,right,up,[lens*h/w,lens])
  drawSpray(eye,front,right,up,[lens*h/w,lens])
  hud()

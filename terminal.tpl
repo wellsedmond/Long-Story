@@ -46,7 +46,9 @@ function kioskBeep(hz,duration=.11,delay=0,wave='sine'){
   osc.connect(gain);gain.connect(a.destination);osc.start(t);osc.stop(t+duration)
  }catch{}
 }
-function scanPass(s){
+function scanPass(s,lane=1){
+ if(s.scanned)return
+ s.lane=lane
  if(!issuedTicket){
   s.denied=1.6;kioskBeep(145,.35,0,'triangle')
   tell('Необходим билет для прохода');return

@@ -81,7 +81,8 @@ function peopleChoices(count){
  }
  return choices
 }
-function district(){
+function district(instanced=false){
+const seatGroups=[]
 const {sin,cos,PI,abs,sqrt,hypot}=Math,T=2*PI
 let seed=232,rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296),pick=a=>a[Math.floor(rand()*a.length)]
 let v=[],idx=[],bounds=[],mode=0,groups=[];const population=crowdPlan().length,variants=peopleChoices(population)
@@ -514,6 +515,7 @@ for(const s of sectors){
    v[paper+10*j+8]=0
   }
  }
+ if(!instanced){
  mode=42
  solid(0x7d8b94,1.33,48.16,3.63,.33,1.01,1.1)
  for(const side of [-1,1]){
@@ -522,6 +524,7 @@ for(const s of sectors){
  }
  mode=540+s.id;solid(0x72e29b,1.33,48.74,4.38,.2,.08,.019)
  mode=50+s.id;solid(0x557c8a,0,48.14,3.79,2.25,.73,.11)
+ }
  const u=s.stewardU,r=46.62
  mode=44
  for(const side of [-.114,.114]){
@@ -1079,6 +1082,7 @@ for(let upper of [false,true]){
  if(upper&&j<11)for(let x of [-3,3])face(0x38435a,[x,3.6,130-d],[x,h,130-d],[x,h,130-D],[x,3.6,130-D])
  if(upper&&j===11)face(0x343d52,[-3,6.79,130-d],[3,6.79,130-d],[3,h-.29,130-d],[-3,h-.29,130-d])
  mode=10
+ const runs=[]
  for(let i=0;i<160;i++){
  let p=oval(i,d+.27,h),q=oval(i+1,d+.27,h),dx=q[0]-p[0],dz=q[2]-p[2],len=hypot(dx,dz),n=Math.max(1,Math.round(len/.62))
  for(let a=0;a<n;a++){
@@ -1087,8 +1091,29 @@ for(let upper of [false,true]){
  if(!upper&&z<144&&((j<12&&abs(x)<17&&abs(x)>14)||(j<2&&abs(x)>2&&abs(x)<14)))continue
  if(!upper&&j<14&&bay(i)>=0)continue
  if(stairs.includes(i)){if(a===0)beam(0xb6cbdd,oval(i,d+.08,h+.03),oval(i+1,d+.08,h+.03),.068);continue}
- seat([x,h,z],dx/len,dz/len,upper?pick([0x871f35,0x9d2439,0x73223b]):pick([0x1b5799,0x1c4d99,0x1467b6,0x1f55a4]))
+ const color=upper?pick([0x871f35,0x9d2439,0x73223b]):pick([0x1b5799,0x1c4d99,0x1467b6,0x1f55a4])
+ if(!instanced){seat([x,h,z],dx/len,dz/len,color);continue}
+ if(upper&&j<11&&tunnelAt(sectors,x,z,.33))continue
+ const angle=Math.atan2(x/1.22,144-z),sector=(Math.round(angle*4/PI)+8)%8
+ let run=runs.at(-1),last=run?.points.at(-1)
+ if(!last||sector!==run.sector||hypot(x-last.x,z-last.z)>1.01){
+  run={sector,offset:Math.atan2(sin(angle-sector*PI/4),cos(angle-sector*PI/4)),points:[]}
+  runs.push(run)
  }
+ run.points.push({x,z})
+ }
+ }
+ // Keep aisles free and number continuously across breaks within a sector row.
+ const next=Array(8).fill(1)
+ for(const {sector,points} of runs.sort((a,b)=>a.offset-b.offset)){
+  const count=points.length-points.length%2
+  for(let k=0;k<count;k+=4){
+   const size=Math.min(4,count-k),p=points[k],q=points[k+size-1]
+   const dx=q.x-p.x,dz=q.z-p.z,len=hypot(dx,dz)
+   seatGroups.push({sector,row:j+(upper?16:1),size,model:(upper?6:2)+(size===4?2:0),
+    pose:[(p.x+q.x)/2,h,(p.z+q.z)/2,dx/len,dz/len,Math.min(1.3,len/(size-1)/.54),next[sector],0]})
+   next[sector]+=size
+  }
  }
  }
 }
@@ -1395,5 +1420,5 @@ for(let s of [-1,1]){
  box(orange,s*.34,4.58,83.79,.075,.85,.1)
  box(white,s,5.2,83.86,1.87,.045,.04)
 }
-return {v:new Float32Array(v),idx:new Uint32Array(idx),bounds,doorStart,groups}
+return {v:new Float32Array(v),idx:new Uint32Array(idx),seatGroups,bounds,doorStart,groups}
 }
