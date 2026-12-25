@@ -7,6 +7,7 @@ const ticketShell=(()=>{
  return {model,count:indices.length}
 })()
 function drawTicketShells(eye,front){
+ if(Z<72||locker())return
  g.bindVertexArray(ticketShell.model)
  for(const m of terminals){
   const x=m.x-eye[0],z=m.z-eye[2]
@@ -87,7 +88,7 @@ function stepMachine(dt){
    issuedTicket=true;cash-=500
    kioskBeep(960,.15);kioskBeep(1440,.25,.12)
    if(interaction?.m===printing.m&&!interaction.leaving)interaction.success=true
-   else tell('Билет получен! Пройдите через турникет.')
+   tell('Билет на арену','item','Пройдите через турникет','ticket','var(--gold)')
    printing=null
   }
  }

@@ -1,0 +1,77 @@
+<style>
+#notices{position:fixed;left:max(3vw,env(safe-area-inset-left));top:max(5vh,env(safe-area-inset-top));width:min(360px,33vw);pointer-events:none;z-index:4}
+.hide #notices,.selecting #notices,.selecting aside,.selecting #ask,.selecting #msg,.selecting footer,.selecting #guide,.hide #guide,.modal #notices,.modal #ask,.modal #msg{visibility:hidden}
+.scroll{display:grid;grid-template-rows:1fr;margin-bottom:10px;transition:grid-template-rows .36s,opacity .36s,transform .36s,margin .36s;filter:drop-shadow(0 5px 10px #0f141632)}
+.scroll.leaving{opacity:0;transform:translateY(-8px);grid-template-rows:0fr;margin:0}
+.scroll>div{overflow:hidden;min-height:0}
+.scroll section,.mascot-overlay,footer,#ask,#msg,#guide,#settings{
+ background-color:#20201ef2;color:var(--paper);border:1px solid #c6a15b77;border-radius:1px;box-shadow:inset 0 0 24px #0005,0 6px 24px #14141426;text-shadow:0 1px 3px #0005}
+.scroll section{position:relative;display:flex;gap:14px;align-items:center;padding:15px 19px 16px 14px;isolation:isolate;overflow:hidden;background:linear-gradient(107deg,#131614f7,#20201ee6);animation:brush .36s both}
+.scroll section:before{content:'';position:absolute;inset:0;z-index:-1;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 320 125' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.5 .8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23e8dfc9' d='M100 125l52-31 13 3 58-54 9 14 4-2 17 20 9-5 23 19 35-71v107Z'/%3E%3Cpath fill='%23141414' d='M134 125l85-76-24 47 35-11 20 14 50-42 20 22v46Z'/%3E%3Cpath fill='none' stroke='%23e8dfc9' d='M151 94h104q17 0 9-5t-5 2m-31-16h67q12-1 6-5t-5 1M45 125l-22-125M23 18Q38 5 56 5L23 18Q11 36 13 44M32 63q12-16 38-18L32 63 13 57Z'/%3E%3Cpath filter='url(%23n)' d='M0 0H320V125H0Z' opacity='.76'/%3E%3C/svg%3E");background-size:cover;background-position:center;opacity:.13}
+.scroll section:after{content:'';position:absolute;inset:4px;pointer-events:none;background:linear-gradient(var(--gold),var(--gold)) left top/14px 1px,linear-gradient(var(--gold),var(--gold)) left top/1px 14px,linear-gradient(var(--gold),var(--gold)) right bottom/14px 1px,linear-gradient(var(--gold),var(--gold)) right bottom/1px 14px;background-repeat:no-repeat;animation:reveal .7s ease-out}
+.scroll .mark{flex:none;color:var(--light);width:32px;text-align:center;font:26px/1 Georgia,serif}
+.mark svg{width:100%;display:block}
+.scroll header{font:500 11px/1.3 system-ui;letter-spacing:.14em;text-transform:uppercase;color:var(--light);margin-bottom:5px}
+.scroll strong{font:500 19px/1.14 Georgia,serif;overflow-wrap:anywhere}
+.scroll small{display:block;color:#e8dfc9d6;font:13px/1.38 system-ui;margin-top:6px}
+.scroll[data-type=warning] section{border-left:4px solid var(--seal)}
+.scroll[data-type=warning] .mark{color:#f18a72}
+.scroll[data-type=item] section{border-left:3px solid var(--accent,var(--jade))}
+.scroll[data-type=quest] section{animation:unroll .57s both}
+.scroll[data-type=place] section{padding-block:21px;background:linear-gradient(95deg,#141414ed,#20201eba);animation:brush .72s both}
+.scroll[data-type=place] section:before{opacity:.24}
+.scroll[data-type=place] strong{font-size:clamp(20px,2.1vw,30px)}
+.scroll[data-type=place] .mark{display:none}
+.scroll[data-type=done] section,.scroll[data-type=award] section{border-color:var(--light);animation:reveal .65s both;box-shadow:inset 0 0 25px #c6a15b44}
+.scroll[data-type=award] .mark{filter:drop-shadow(0 0 6px #e8cf9184)}
+.scroll .stamp{margin-left:auto;flex:none;border:2px solid #dc6651;background:var(--seal);width:24px;height:26px;box-shadow:inset 0 0 0 2px var(--seal),inset 0 0 0 3px #ffae83;animation:stamp .48s .26s both;display:grid;place-items:center}
+.stamp:after{content:'';width:7px;height:7px;border:1px solid #ffbc92;transform:rotate(45deg)}
+.dust{position:absolute;width:3px;height:3px;background:var(--light);box-shadow:30px 6px var(--gold),62px 13px var(--light),94px -7px var(--gold),187px 5px var(--light),229px -12px var(--gold),254px 7px var(--light);bottom:0;animation:drift 2.4s infinite}
+@keyframes stamp{from{transform:scale(1.75) rotate(-17deg);opacity:0}to{transform:rotate(-8deg);opacity:.96}}
+@keyframes brush{from{opacity:0;clip-path:polygon(0 0,7% 0,0 32%,9% 67%,0 100%,0 100%)}to{opacity:1;clip-path:polygon(0 0,110% 0,106% 32%,113% 67%,100% 100%,0 100%)}}
+@keyframes unroll{from{clip-path:inset(47% 0)}to{clip-path:inset(0)}}
+@keyframes reveal{from{opacity:0;transform:scaleX(.82)}to{opacity:1;transform:scaleX(1)}}
+@keyframes drift{from{transform:translateY(0);opacity:0}30%{opacity:1}to{transform:translate(12px,-96px);opacity:0}}
+aside{top:4.5%;color:var(--paper);font:16px Georgia,serif;text-shadow:0 2px 6px #101511,0 1px 4px #000}
+#map{border:3px solid #171a18;box-shadow:0 0 0 1px var(--gold),0 0 0 5px #171a1866,0 4px 16px #0004;filter:saturate(.51);width:clamp(96px,11vw,190px);margin-bottom:13px;background:#20201e}
+#guide{position:fixed;bottom:4%;left:3%;padding:11px 17px;font:13px system-ui;pointer-events:none;transition:opacity .4s}
+#guide b,footer b,.mascot-overlay b{color:var(--light);font-weight:600}
+#guide b:not(:first-child){margin-left:17px}
+#guide.faded,.touch #guide,footer.tutorial~#guide{opacity:0}
+.mascot-overlay button,#settings button{color:var(--paper);border:1px solid #c6a15b55;background:#141414c9}
+.mascot-overlay button:hover,#settings button:hover,#settings button[aria-pressed=true]{border-color:var(--gold);background:#537d7052}
+body:not(.touch) #ask{bottom:2.5%}
+body:has(#ask:not(:empty)) #guide,body:has(footer.tutorial) #ask{opacity:0}
+body:not(.touch) #ask:not(:empty)+#msg{display:none}
+#ask,#msg{font:14px system-ui;max-width:68vw;white-space:normal;text-align:center}
+@media(max-width:850px),(max-height:510px){
+ #notices{width:min(54vw,300px);top:3%;left:3%}
+ .scroll section,.scroll[data-type=place] section{padding:10px 12px;gap:8px}
+ .scroll strong,.scroll[data-type=place] strong{font-size:15px}.scroll small{font-size:12px}.scroll header{font-size:9px}
+ .scroll .mark{width:21px}.scroll .stamp{display:none}
+ .announcing #msg{display:none}
+ #guide{font-size:11px;max-width:90vw}
+}
+@media(prefers-reduced-motion:reduce){.scroll *,.scroll,#itemWheel,.item-ring{animation:none!important;transition:none!important}}
+</style>
+<div id="notices" role="status" aria-live="polite"></div>
+<div id="guide"><b>WASD</b> Движение <b>Tab</b> Предметы <b>F1</b> Управление <b>F2</b> Графика</div>
+<style>
+#settings{position:fixed;z-index:20;inset:0;margin:auto;width:min(440px,88vw);height:fit-content;padding:clamp(16px,4vmin,32px);text-align:center;box-shadow:0 0 0 150vmax #14141486}
+#settings h2{font:normal 26px Georgia,serif;color:var(--light);margin:0 0 18px}
+#presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#settings button{padding:10px;font:15px system-ui;cursor:pointer}
+#settingsClose{margin-top:16px}
+#map{pointer-events:auto;cursor:pointer}
+#touchHUD button,#stick{border:1px solid var(--gold);background:#141414d9;color:var(--paper);box-shadow:inset 0 0 0 3px #20201e,0 2px 6px #0006}
+#stick svg{stroke:var(--gold)}#touchStack span{background:#141414db;color:var(--paper)}
+#stickKnob{background:linear-gradient(145deg,var(--light),#866431)}
+#touchHUD .pressed,#touchHUD button:active{box-shadow:0 0 10px #c6a15b88}
+.touch #settings:not([hidden])~#guide{display:none}
+.modal #guide,.announcing #msg:not(:empty){opacity:0}
+.scroll [hidden]{display:none}
+</style>
+<div id="settings" role="dialog" aria-modal="true" aria-label="Графика" hidden>
+ <h2>Качество графики</h2><div id="presets"></div>
+ <button id="settingsClose" type="button">Закрыть</button>
+</div>

@@ -74,32 +74,25 @@ function dropCan(){
 }
 function pickupCan(){
  if(!canPickup())return
- looseCan=null;chooseItem(true)
+ looseCan=null;chooseItem(true,false);tell('Баллончик','item','Для граффити','spray')
 }
-function toggleItemWheel(open){
- wheelOpen=open;keys={};drag=false
- if(open){paintTask=null;el('itemWheel').hidden=false;syncItemWheel()}
- else el('itemWheel').hidden=true
-}
-function chooseItem(can){
+WHEEL_CONTROLLER
+function chooseItem(can,hint=true){
  if(can&&looseCan){toggleItemWheel(false);tell("Подойди к баллончику");return}
  itemCan=can;paintTask=null
  toggleItemWheel(false)
- if(can)tell(mobile.enabled?'Удерживай «Рисовать» у стены 5 секунд':'Баллончик · удерживай F рядом со стеной')
-}
-function syncItemWheel(){
- el('pickHand').setAttribute('aria-pressed',String(!itemCan))
- el('pickSpray').setAttribute('aria-pressed',String(itemCan))
+ if(can&&hint)tell(mobile.enabled?'Удерживай «Рисовать» у стены 5 секунд':'Баллончик · удерживай F рядом со стеной')
 }
 function handleSprayKey(e){
  if(e.code==='Tab'){
   e.preventDefault()
-  if(!e.repeat&&!orderMenu)toggleItemWheel(!wheelOpen)
+  if(!e.repeat&&!orderMenu)wheel.show(true,'tab')
   return true
  }
  if(wheelOpen){
   e.preventDefault()
   if(e.code==='Escape')toggleItemWheel(false)
+  if(e.code==='KeyG')dropCan()
   if(e.code==='Digit1'||e.code==='ArrowLeft')chooseItem(false)
   if(e.code==='Digit2'||e.code==='ArrowRight')chooseItem(true)
   return true
@@ -178,8 +171,6 @@ function makeSprayCan(){
  return new Float32Array(data)
 }
 function initSprayGraphics(){
- el('pickHand').onclick=()=>chooseItem(false)
- el('pickSpray').onclick=()=>chooseItem(true)
  const vs=`
  layout(location=0) in vec3 position;
  layout(location=1) in vec3 normal;
@@ -221,7 +212,10 @@ function initSprayGraphics(){
   }else{
    vec3 n=normalize(N),l=normalize(vec3(-.2,.7,.5));
    float direct=max(0.,dot(n,l));
-   color=vec4(value*(.73+.36*direct)+pow(direct,18.)*.145,1.);
+   float rim=pow(1.-abs(n.y),3.);
+   float metal=smoothstep(.49,.65,min(value.r,value.g));
+   vec3 reflected=mix(vec3(.29,.26,.23),vec3(.7,.82,.94),.5+.5*n.y);
+   color=vec4(value*(.62+.49*direct)+pow(direct,28.)*(.11+.31*metal)+reflected*rim*(.032+metal*.18),1.);
   }
  }`
  const p=program(vs,fs),uniform=Object.fromEntries(['eye','front','right','up','lens','effect','itemOrigin','itemAxesX','itemAxesY','itemAxesZ','decal','progress'].map(n=>[n,g.getUniformLocation(p,n)]))
@@ -260,7 +254,7 @@ function drawSpray(eye,front,right,up,lens){
  g.useProgram(p)
  g.uniform3fv(u.eye,eye);g.uniform3fv(u.front,front);g.uniform3fv(u.right,right);g.uniform3fv(u.up,up);g.uniform2fv(u.lens,lens)
  let hand
- if(looseCan||itemCan&&!inspect){
+ if(looseCan||itemCan&&!inspect&&!roll&&!climbing&&!vault){
   if(!looseCan)hand=sprayHandPosition()
   g.uniform1i(u.effect,0);g.uniform3fv(u.itemOrigin,looseCan||[hand[0],hand[1]-.073,hand[2]])
   g.uniform3fv(u.itemAxesX,[cos(heading),0,-sin(heading)]);g.uniform3fv(u.itemAxesY,[0,1,0]);g.uniform3fv(u.itemAxesZ,[sin(heading),0,cos(heading)])

@@ -80,6 +80,8 @@ const drawArena=(()=>{
   vec3 n=normalize(N),v=normalize(V);
   float edge=1.-abs(dot(n,v));
   vec3 c=tint*(.73+.24*n.y+.12*n.z+.09*n.x)+.08*edge*edge;
+  float rim=pow(edge,3.);
+  c+=vec3(.11,.10,.08)*rim+vec3(.1)*pow(max(0.,dot(n,normalize(v+vec3(.3,1.,.2)))),32.);
   if(numbered>0.)c=texture(numbers,uv).rgb;
   result=glass?vec4(.48,.84,.97,.23+.42*edge):vec4(c,1.);
  }`)
@@ -91,10 +93,10 @@ const drawArena=(()=>{
     s.exitPass||s.lane===-1?s.open:0,s.exitPass||s.lane===1?s.open:0]
    models[0].instances.push(...pose);models[1].instances.push(...pose)
   }
-  for(const {pose,model} of scene.seatGroups){
+  for(const {pose,model} of (locker()||inFoyer()&&!tunnelAt(sectors,X,Z,1)?[]:scene.seatGroups)){
    const x=pose[0]-eye[0],y=pose[1]-eye[1],z=pose[2]-eye[2]
    if(x*front[0]+y*front[1]+z*front[2]<-2)continue
-   models[model+(x*x+y*y+z*z>121?1:0)].instances.push(...pose)
+   models[model+(x*x+y*y+z*z>[36,81,121,225][quality]?1:0)].instances.push(...pose)
   }
   g.useProgram(shader)
   for(const [name,v] of Object.entries({eye,front,rightV:right,upV:up}))g.uniform3fv(loc(name,shader),v)

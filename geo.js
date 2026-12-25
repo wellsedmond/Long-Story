@@ -111,7 +111,18 @@ function face(c,...p){
 }
 function emitFace(c,...p){
  let n=unit(cross(sub(p[1],p[0]),sub(p[2],p[0]))),k=v.length/10
- for(let a of p)v.push(...a,...n,(c>>16)/255,(c>>8&255)/255,(c&255)/255,mode)
+ // Assign finishes at construction, before animation or shading. Negative codes
+ // are exterior surfaces and never enter the NPC or interactive door ranges.
+ let finish=mode
+ if(!mode){
+  if([wood,0xc88650,0xe6bc86,0xd7ac79,0xb28b60].includes(c))finish=-3
+  else if([0x513a2b,0x674737].includes(c))finish=-4
+  else if([steel,dark,silver,0x455361,0x394550,0x303d46,0x697683,0x96a8b1,0x536273,0x9caab1].includes(c))finish=-7
+  else if([0x495666,0x22232c,0xc36950].includes(c))finish=-8
+  else if([glass,0x6a8fa1,0x50687c,0x536576,0x405469].includes(c))finish=-9
+  else if([0xbdb9b3,0xd6cfc3,0xc1b8ae,0xcac0b9,0xbfb8ab,0xe4dfcd,0xf1eddf,0xece9df,0xcbb6a0].includes(c))finish=-6
+ }
+ for(let a of p)v.push(...a,...n,(c>>16)/255,(c>>8&255)/255,(c&255)/255,finish)
  idx.push(k,k+1,k+2);if(p.length===4)idx.push(k,k+2,k+3)
 }
 function cube(c,o,X,Y,Z){
@@ -227,27 +238,46 @@ group("Park")
 function bush(x,y,z,w,h,d,count,base){
  let old=mode;mode=4
  const tones=base?[0x48681f,0x597821,0x638d2a,0x779638,0x97ad38]:[0x32541e,0x486525,0x728627,0x90a22a,0xa9b63b]
- ball(tones[0],x,y,z,w*.76,h*.73,d*.76,7,4)
+ // A smaller shaded core allows daylight through the outer shoots.
+ if(!base||count<45)ball(tones[0],x,y,z,w*.48,h*.44,d*.48,7,4)
  let first=v.length
  for(let j=0;j<count;j++){
  let a=rand()*T,el=rand()*1.97-.97,R=sqrt(1-el*el),u=R*cos(a),b=R*sin(a),f=.75+rand()*.32
  let X=x+w*u*f,Y=y+h*el*f,Z=z+d*b*f
- let r=(.13+rand()*.22)*w,tilt=rand()*T
+ let r=(.23+rand()*.28)*w,tilt=rand()*T
  let c=tones[Math.max(0,Math.min(4,Math.floor(1.7+el*1.65+rand()*1.9-u*.81)))]
  let plane=[sin(tilt)*r*.58,(rand()-.5)*r*.67,cos(tilt)*r*.58],stem=[-cos(tilt)*r*.9,r*(rand()*1.45-.7),sin(tilt)*r*.87]
  let p=[X,Y,Z];let start=v.length
  face(c,sub(p,plane),sub(p,stem),add(p,plane),add(p,stem))
  let norm=unit([u*.68+rand()-.5,el+.28+rand()*.45,b*.65+rand()-.5])
- for(let l=start;l<v.length;l+=10){v[l+3]=norm[0];v[l+4]=norm[1];v[l+5]=norm[2]}
+ for(let l=start;l<v.length;l+=10){v[l+3]=norm[0];v[l+4]=norm[1];v[l+5]=norm[2]
+  if(!instanced)continue
+  const corner=(l-start)/10
+  // Diamond cards, blade coordinates and baked canopy exposure.
+  v[l+6]=[0,.5,1,.5][corner];v[l+7]=[.5,0,.5,1][corner]
+  v[l+8]=.32+.155*tones.indexOf(c);v[l+9]=-10
+ }
  }
  mode=old
 }
 function tree(x,z,t){
  let y=4*t,detail=abs(x)<25&&z<36
- box(0x715038,x,0,z,.158*t,y,.17*t,1)
+ bounds.push([x,0,z,.158*t,y,.17*t,1])
+ const previous=mode
+ mode=-4
+ const sides=detail?12:7
+ function trunk(i,h){
+  const angle=i*T/sides,r=t*(.094-.035*h+.087*Math.exp(-h*22))*(1+.09*sin(angle*5))
+  return [x+cos(angle)*r+.065*t*h*h,y*h,z+sin(angle)*r+.044*t*sin(h*5)]
+ }
+ for(let i=0;i<sides;i++)for(let [a,b] of [[0,.07],[.07,.56],[.56,1]])
+  face(0x715038,trunk(i,a),trunk(i,b),trunk(i+1,b),trunk(i+1,a))
+ mode=previous
  for(let i=0;i<6;i++){
- let a=i*2.4,X=x+cos(a)*t,Z=z+sin(a)*t
- beam(0x513a2b,[x,y*.51,z],[X,y+.22,Z],.092*t)
+ let a=i*2.4+x*.6,X=x+cos(a)*t,Z=z+sin(a)*t
+ let fork=[x+(X-x)*.49,y*(.65+.08*sin(i+x)),z+(Z-z)*.53]
+ beam(0x513a2b,[x,y*(.45+.12*cos(a)),z],fork,.098*t)
+ beam(0x674737,fork,[X,y+.22,Z],.067*t)
  let Y=y+rand()*.81
  if(detail){
  for(let j=0;j<3;j++){
@@ -263,7 +293,7 @@ for(let s of [-1,1]){
  box(0x394550,6*s,0,z,.128,3.98,.128)
  box(steel,6*s,0,z,.24,.63,.24)
  ball(0x303d46,s*6,4,z,.54,.11,.54,12,3)
- ball(0xffedb5,s*6,3.95,z,.46,.075,.46,12,3)
+ ball(0xffedb5,s*6,3.903,z,.452,.042,.452,16,4)
  }
  for(let i=-3;i<12;i++){
  let z=i*5-15
@@ -293,7 +323,8 @@ for(let i=0;i<23;i++){
 }
 group("Seats");
 for(let s of [-1,1]){
- for(let j=0;j<50;j++)box(j%2?0xc1b8ae:0xcac0b9,s*6.51,0,-30+j*1.4,.22,.11,1.392)
+ mode=0;for(let j=0;j<50;j++)box(j%2?0xc1b8ae:0xcac0b9,s*6.51,0,-30+j*1.4,.22,.11,1.392)
+ mode=-11
  for(let j=0;j<138;j++){
  let x=s*(6.73+rand()*1.5),z=rand()*36-26
  for(let i=0;i<32;i++){
@@ -304,6 +335,7 @@ for(let s of [-1,1]){
  }
  }
 }
+mode=0
 for(let j of [-23,-15,-7,1,25,34]){
  let x=j===25?-7.2:-6.15
  for(let i=0;i<40;i++){
@@ -364,12 +396,12 @@ for(let i=0;i<6;i++){
 }
 group("Details")
 for(let s of [-1,1]){
- for(let j=0;j<1250;j++){
+ mode=-11;for(let j=0;j<1250;j++){
  let x=s*(6.55+rand()*2.9),z=rand()*65-29,h=.1+rand()*.32
  if(abs(z-12)<3||s<0&&z>10&&z<32)continue
  let t=rand()-.5;face(pick([0x8dab33,0x557630,0x99b046,0xb7be53]),[x,0,z],[x+.09,.003,z+.08],[x+t*.4,h,z+t*.15])
  }
- for(let z of [-17,3,33,46,57]){
+ mode=0;for(let z of [-17,3,33,46,57]){
  let x=5.86*s
  box(0x293d48,x,0,z,.3,.85,.3,1)
  box(0xffdf8d,x,.73,z,.31,.063,.31)
@@ -394,6 +426,22 @@ for(let j=0;j<8;j++){
  for(let s of [-1,1])box(orange,s*2.12,3.63,z,.06,.02,1.94)
 }
 
+// Curled leaves accumulate against the curb. An independent sequence keeps
+// the gameplay layout and all other random world choices unchanged.
+if(instanced){
+ let sequence=3782
+ const sample=()=>((sequence=Math.imul(sequence,1664525)+1013904223>>>0)/4294967296)
+ mode=-12
+ for(let j=0;j<620;j++){
+  const x=(j%2?1:-1)*(6.36-5.8*sample()**3),z=-29+sample()*66
+  if(x>0&&z>-11&&z<5||x<0&&z>10&&z<33)continue
+  const a=T*sample(),dx=.042+.05*sample(),h=.005+.017*sample()
+  const leaf=(u,w,l)=>[x+dx*(u*cos(a)+w*sin(a)),.007+l*h,z+dx*(u*sin(a)-w*cos(a))]
+  const tone=[0x907543,0x806340,0x9e8d46,0x67512b,0x81753c][Math.floor(sample()*5)]
+  for(let s of [-1,1])face(tone,leaf(-1,0,0),leaf(-.22,s*.4,.66),leaf(1,0,.24),leaf(.12,0,.04))
+ }
+ mode=0
+}
 group("TicketHall")
 let red=0xd82331,ink=0x101827,ivory=0xfff1cc,gold=0xffb636,blue=0x1944b3,teal=0x22ffd7
 mode=41

@@ -85,7 +85,7 @@ function chooseMascotAnswer(i){
  el('mascotDialogue').hidden=true
  if(i<2&&!mascot.accepted){
   mascot.accepted=true;mascotSaveProgress();mascotSfx('quest')
-  tell('Новое задание! · '+mascotQuestData.title+' · J — журнал')
+  tell(mascotQuestData.title,'quest',mascotQuestData.objective+'  J · Журнал')
  }
  mascot.state=mascot.completed?'QuestCompleted':mascot.accepted?'QuestAccepted':'QuestAvailable'
  mascotSaveProgress()
@@ -159,6 +159,7 @@ function updateMascot(dt){
    mascot.state=mascot.completed?'QuestCompleted':mascot.accepted?'QuestAccepted':'QuestAvailable'
   }else{
    mascot.revealed=true;mascotSaveProgress();openMascotDialogue()
+   tell('Под маской','award','Вы раскрыли личность маскота')
   }
  }
 }

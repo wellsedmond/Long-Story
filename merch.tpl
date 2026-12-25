@@ -66,9 +66,14 @@ void main(){
  }
  vec3 n=normalize(N);
  vec3 c=ready?texture(atlas,st).rgb:tint;
- float light=.82+.19*abs(dot(n,normalize(vec3(-.25,.78,.85))));
+ float light=.74+.25*abs(dot(n,normalize(vec3(-.25,.78,.85))));
  light+=.10*smoothstep(.7,1.9,localP.y);
- if(kind==3.)light+=.035*sin(localP.y*496.+2.*sin(localP.x*8.));
+ if(kind==3.){
+  vec2 weave=localP.xy*1260.;
+  float fade=1.-smoothstep(.4,2.,length(fwidth(weave)));
+  light+=.025*sin(localP.y*496.+2.*sin(localP.x*8.))+.07*fade*sin(weave.x)*sin(weave.y);
+ }
+ light*=.82+.18*smoothstep(0.,.26,localP.y);
  if(kind==1.)light=1.45;
  if(kind==2.){
   float stripe=pow(max(0.,cos(6.*localP.x-2.8*localP.y)),16.);

@@ -1,31 +1,8 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Shanghai Dragons · Сектор 101</title>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="icon" href="data:,"><title>Shanghai Dragons · Сектор 101</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#14202b;color:white;overflow:hidden;font:15px "Segoe UI",sans-serif}canvas{display:block}#world{width:100vw;height:100vh;cursor:grab}aside,footer,#ask,#msg{position:fixed;pointer-events:none;text-shadow:0 1px 5px #142130}aside{right:3%;top:4%;text-align:center;font-weight:600}#map{width:clamp(100px,13vw,216px);border:3px solid #fff9;border-radius:50%;box-shadow:0 1px 10px #1238;margin-bottom:9px}footer{opacity:0;transition:opacity .3s;bottom:4%;left:3%;background:#102130cc;padding:12px 19px;border-radius:9px;line-height:1.75;font-size:13px}footer.tutorial{opacity:1}b{color:#ffd27c}#ask,#msg{left:50%;transform:translateX(-50%);background:#152434db;border-radius:20px;padding:9px 20px;white-space:nowrap}#ask{bottom:12%}#msg{top:6%}#msg:empty,#ask:empty{display:none}.hide aside,.hide footer,.hide #msg,.hide #ask{display:none}body.kiosk>*:not(#world){visibility:hidden!important}</style>
 <canvas id="world"></canvas><aside><canvas width="320" height="320" id="map"></canvas><span id="area">Южная аллея</span></aside>
-<footer id="info" class="tutorial"><b>WASD</b> движение　 <b>Shift</b> быстрая ходьба　 <b>Пробел</b> прыжок<br><b>Мышь</b> перетащить камеру　 <b>E</b> действие　 <b>H</b> интерфейс<br><b>1</b> аллея　 <b>2</b> паркур　 <b>3</b> вход　 <b>4</b> раздевалка　 <b>V</b> осмотр　 <b>R</b> возврат　 <b>F1</b> помощь　 <b>Tab</b> предметы　 <b>F</b> рисовать</footer><div id="ask"></div><div id="msg"></div>
-<style>
-#itemWheel[hidden]{display:none}
-#itemWheel{position:fixed;inset:0;display:grid;place-items:center;z-index:9;background:#07101aa8}
-.item-ring{position:relative;width:min(78vw,350px);aspect-ratio:1;border:1px solid #718491;border-radius:50%;background:conic-gradient(from 0deg,#102334e6 0deg 179deg,#6f8796 179deg 181deg,#142637ed 181deg 359deg,#6f8796 359deg);box-shadow:0 12px 66px #02080dc4,0 0 0 10px #1424345c}
-.item-choice{position:absolute;top:50%;transform:translateY(-50%);width:38%;height:43%;display:grid;justify-items:center;align-content:center;gap:12px;border:1px solid #70839478;border-radius:13px;font:600 16px "Segoe UI",sans-serif;color:#f1f3f5;background:#0d1c2aaf;cursor:pointer}
-.item-choice:hover,.item-choice[aria-pressed=true]{border-color:#f5ae58;background:#253550;box-shadow:0 0 22px #ef9e3a23}
-#pickHand{left:8%}#pickSpray{right:8%}
-.hand-glyph{display:block;font-size:33px;line-height:38px;filter:grayscale(1) brightness(1.25)}
-.can-glyph{position:relative;display:block;width:21px;height:35px;border:1px solid #b7aec2;border-radius:5px 5px 3px 3px;background:linear-gradient(133deg,#262334 34%,#9f4ad1 40%,#5a2981 52%,#211b2c 60%);box-shadow:inset 0 -3px #8c8698}
-.can-glyph::before{content:"";position:absolute;top:-7px;left:4px;width:11px;height:7px;border-radius:2px 2px 0 0;background:#a77acf}
-.can-glyph::after{content:"";position:absolute;top:-6px;right:5px;width:3px;height:3px;border-radius:50%;background:#27202e}
-.item-title,.item-help{position:absolute;left:10%;width:80%;text-align:center;pointer-events:none}
-.item-title{top:12%;font-size:13px;letter-spacing:.15em;color:#eeb581}
-.item-help{bottom:11%;font-size:13px;color:#cad5dc}
-</style>
-<div id="itemWheel" role="dialog" aria-modal="true" aria-label="Колесо предметов" hidden>
- <div class="item-ring">
-  <div class="item-title">ПРЕДМЕТЫ</div>
-  <button id="pickHand" class="item-choice" type="button" aria-pressed="true"><span class="hand-glyph" aria-hidden="true">✊</span>Рука</button>
-  <button id="pickSpray" class="item-choice" type="button" aria-pressed="false"><span class="can-glyph" aria-hidden="true"></span>Баллончик</button>
-  <div class="item-help">1 / 2 · Выбор　　 Tab · Закрыть</div>
- </div>
-</div>
-
+<footer id="info"><b>WASD</b> движение　 <b>Ctrl</b> шаг　 <b>Shift</b> спринт　 <b>C</b> перекат　 <b>Пробел</b> прыжок<br><b>Мышь</b> перетащить камеру　 <b>E</b> действие　 <b>H</b> интерфейс<br><b>1</b> аллея　 <b>2</b> паркур　 <b>3</b> вход　 <b>4</b> раздевалка　 <b>V</b> осмотр　 <b>R</b> возврат　 <b>F1</b> помощь　 <br><b>Tab</b> удерживать для выбора　 <b>G</b> положить в меню　 <b>F</b> рисовать　 <b>J</b> журнал　 <b>F2</b> графика</footer><div id="ask"></div><div id="msg"></div>
+WHEEL_LAYOUT
 <style>
 .mascot-overlay[hidden]{display:none}
 .mascot-overlay{position:fixed;inset:auto 12% 9%;z-index:11;padding:22px;border:1px solid #d58739;border-left:4px solid #ffb765;background:#0d1926f5;box-shadow:0 10px 45px #060b12bd;color:#f3ebdd;font:16px "Segoe UI",sans-serif}
@@ -43,10 +20,16 @@
  <b>ЖУРНАЛ ЗАДАНИЙ</b><p id="mascotJournalText"></p><small>J / Esc · закрыть</small>
 </div>
 MOBILE_LAYOUT
+INK_LAYOUT
 <script>
 GEO_CODE
 const el=id=>document.getElementById(id),canvas=el('world'),g=canvas.getContext('webgl2',{antialias:true,alpha:false})
 if(!g){el('msg').textContent='Для просмотра включите WebGL 2 в браузере';throw Error('WebGL2')}
+let quality=matchMedia('(pointer:coarse)').matches?1:2
+try{
+ const saved=localStorage.getItem('long.visual.quality')
+ if(/^[0-3]$/.test(saved))quality=Number(saved)
+}catch{}
 const {sin,cos,abs,min,max,hypot,PI}=Math,clamp=(x,a,b)=>max(a,min(x,b))
 function program(v,f){
  let p=g.createProgram()
@@ -54,10 +37,10 @@ function program(v,f){
  let sh=g.createShader(type);g.shaderSource(sh,'#version 300 es\nprecision highp float;\n'+src);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}
  g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));return p
 }
-const light=`vec3 sun=normalize(vec3(-.87,.69,.25));vec3 shadowPos(vec3 a){vec3 q=a-vec3(0,7,33);vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,q)/88.,dot(cross(r,sun),q)/88.,-dot(sun,q)/185.);}vec3 localPos(vec3 p){vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,p)/3.,dot(cross(r,sun),p)/3.,-dot(sun,p)/6.);}`
+const light=`vec3 sun=normalize(vec3(-.83,.77,.41));vec3 shadowPos(vec3 a){vec3 q=a-vec3(0,7,33);vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,q)/88.,dot(cross(r,sun),q)/88.,-dot(sun,q)/185.);}vec3 localPos(vec3 p){vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,p)/3.,dot(cross(r,sun),p)/3.,-dot(sun,p)/6.);}`
 let vs=`layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 col;layout(location=3) in float kind;layout(location=4) in vec4 ids;layout(location=5) in vec4 weights;
 uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,iceSlide,home,away;uniform vec4 bays;uniform vec2 printDirection;uniform vec4 cabinetPose;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[16];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
-out vec3 P,N,baseColor;flat out float K;
+out vec3 P,N,baseColor,restP;flat out float K;
 `+light+`
 vec3 skin(vec4 v){
  vec3 result=vec3(0.);
@@ -69,8 +52,15 @@ vec3 skin(vec4 v){
 }
 vec3 turn(vec3 v){return vec3(v.x*sin(head)+v.y*cos(head),v.z,v.x*cos(head)-v.y*sin(head));}
 void main(){
- P=p;N=n;baseColor=col;K=kind;
- if(pass==1||pass==3){P=turn(skin(vec4(p,1)))*.01+player;N=turn(skin(vec4(n,0)));K=-1.;}
+ P=p;N=n;baseColor=col;K=kind;restP=p;
+ if(pass==0&&(kind==-10.||kind==-11.)){
+  float breeze=sin(clock*1.6+p.z*.8+p.x*.47)+.4*sin(clock*3.1+p.x*2.7);
+  P.x+=.028*breeze*min(p.y,1.);
+ }
+ if(pass==1||pass==3){restP=p*.01;
+ float cloth=smoothstep(.62,.75,restP.z)*(1.-smoothstep(.85,1.08,restP.z))*(1.-smoothstep(.16,.29,abs(restP.y)));
+ float fold=sin(p.z*1.04+sin(p.y*.27)*2.+p.x*.24)*.22;
+ P=turn(skin(vec4(p+cloth*fold*n,1)))*.01+player;N=turn(skin(vec4(n,0)));K=-1.;}
  else if(kind==452.||kind==453.||(kind>=456.&&kind<460.)){
  int section=kind<454.?int(kind)-452:int(kind)-454;
  mat4 bone=mascotLimbs[section];
@@ -120,18 +110,25 @@ void main(){
  if(pass==3){gl_Position=vec4(localPos(P-player),1);return;}if(pass==2){gl_Position=vec4(shadowPos(P),1);return;}
  vec3 d=P-eye;float z=dot(d,front);gl_Position=vec4(scale*vec2(dot(d,rightV),dot(d,upV)),z*1.00045-.14003,z);
 }`
-let fs=`in vec3 P,N,baseColor;uniform sampler2D stockMap,kioskMap,longAtlas;flat in float K;uniform vec3 eye,player;uniform sampler2D sm,actorDepth,kit,foyerSignTexture,vendorMenu,peopleMap,mascotPortrait;out vec4 color;
+let fs=`in vec3 P,N,baseColor,restP;uniform sampler2D stockMap,kioskMap,longAtlas;flat in float K;uniform vec3 eye,player;uniform sampler2D sm,actorDepth,kit,foyerSignTexture,vendorMenu,peopleMap,mascotPortrait;out vec4 color;
 `+light+`
 float hash(vec2 p){vec3 a=fract(vec3(p.xyx)*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+FINISH_SHADER
+DAYLIGHT_SHADER
 float occ(sampler2D t,vec3 q,float size,float bias){
  if(any(greaterThan(abs(q.xy-.5),vec2(.497))))return 0.;
- float a=0.;vec2 f=fract(q.xy*size-.5);
- for(int i=-1;i<=2;i++)for(int j=-1;j<=2;j++){
- vec2 o=vec2(i,j);vec2 weight=clamp(2.-abs(o-f),0.,1.);a+=weight.x*weight.y*step(texture(t,q.xy+o/size).r,q.z-bias);}
- return a/9.;
+ vec2 pixel=q.xy*size-.5;
+ vec2 f=fract(pixel),uv=(floor(pixel)+.5)/size;
+ float a=step(texture(t,uv).r,q.z-bias);
+ float b=step(texture(t,uv+vec2(1.,0.)/size).r,q.z-bias);
+ float c=step(texture(t,uv+vec2(0.,1.)/size).r,q.z-bias);
+ float d=step(texture(t,uv+vec2(1.)/size).r,q.z-bias);
+ return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
 }
 void main(){
+ if(K==-10.&&leafMask(baseColor.xy)<0.)discard;
+ if(pass>=2){color=vec4(0.);return;}
  vec3 C=K==-1.?texture(longAtlas,baseColor.xy).rgb:baseColor;
  if(K==49.)discard;
  if(K==500.){color=texture(kioskMap,C.xy,-.55);return;}
@@ -164,62 +161,22 @@ void main(){
  }
  vec3 n=normalize(N),v=normalize(eye-P);if(dot(n,v)<0.&&K!=4.)n=-n;
  vec3 c=C;float dist=length(P-eye);
+ Material m;if(K==-1.)m=heroMaterial(C,n);else m=finish(C,n,dist);
+ n=m.normal;if(K!=31.&&K!=92.&&K!=93.)C=m.rgb;c=C;
  vec3 rel=P-player;
- float spec=0.;vec3 halfDir=normalize(sun+v);float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
- float detail=1.-smoothstep(8.,39.,dist);
- vec3 q=shadowPos(P)*.5+.5;
- float shade=occ(sm,q,3072.,.0004);
- if(K>0.5&&K<2.5&&length(rel)<5.)shade=max(shade,occ(actorDepth,localPos(P-player)*.5+.5,512.,.002));
  float grain=hash(gl_FragCoord.xy)-.5;
- if(K>.9&&K<1.1&&n.y>.8){
- vec2 a=P.xz*vec2(1.37,2.38);a.x+=floor(a.y)*.5;
- vec2 uv=fract(a);vec2 e=abs(uv-.5);
- float joint=smoothstep(.481,.499,max(e.x,e.y));
- float mottled=noise(P.xz*5.)*.46+noise(P.xz*20.)*.27+noise(P.xz*48.)*.27-.5;
- float tone=hash(floor(a))-.5;
- c=vec3(.761,.715,.676)+tone*vec3(.178,.174,.159)+.13*mottled+.07*(noise(P.xz*.4)-.5);
- c*=1.-joint*.235*detail;
- c+=.072*detail*smoothstep(.46,.484,max(e.x,e.y))*(1.-joint)*sign(.5-uv.x);
- c+=vec3(.034,.016,-.016)*hash(floor(a)*.34);
- c*=1.-.48*exp(-dot(rel.xz,rel.xz)*5.)-.19*exp(-abs(abs(P.x)-6.4)*3.);
- spec=.068*noise(P.xz*6.);c+=grain*.05*detail;
+ float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
+ float contact=exp(-dot(rel.xz,rel.xz)*5.-abs(rel.y)*6.);
+ bool hall=(P.z>84.2&&P.z<100.2&&abs(P.x)<9.95&&P.y<8.55);
+ if(K<6.&&!hall&&!(K==-1.&&player.z>84.16&&abs(player.x)<64.&&player.z<192.)){
+  float shade=occ(sm,shadowPos(P)*.5+.5,float(textureSize(sm,0).x),.00032);
+  if(K!=-1.&&dot(rel,rel)<16.){
+   shade=max(shade,occ(actorDepth,localPos(rel)*.5+.5,float(textureSize(actorDepth,0).x),.002));
+   m.ao*=1.-.52*contact;
+  }
+  color=vec4(daylight(m,v,shade,dist)+grain*.004,1.);return;
  }
- if(K>1.8&&K<2.2)c*=.72+.35*hash(floor(P.xz*37.))+.18*noise(P.xz*3.)+.085*sin(P.z*1.4);
- if(K==3.){
- vec3 refl=reflect(-v,n);
- float a=atan(P.x,144.-P.z)*58.;
- float tilt=hash(floor(vec2(a*.79,P.y*.46)));
- float h=refl.y+.021*tilt+.005*noise(vec2(a*.56,P.y*.6));
- vec3 env=mix(vec3(.016,.095,.15),vec3(.36,.67,.91),smoothstep(.005,.135,h));
- env=mix(env,vec3(.075,.37,.62),smoothstep(.13,.41,h));
- env+=.24*smoothstep(.54,.77,noise(vec2(refl.x*11.,h*18.)))*smoothstep(.06,.22,h);
- c=.31*C+env*.78+tilt*.055;
- c*=1.-.42*smoothstep(.45,.497,max(abs(fract(a*.79)-.5),abs(fract(P.y*.46)-.5)));
- }
- if(K==-2.){
- float a=atan(P.x,144.-P.z);float flare=exp(-pow(abs(a+.15)*4.3,2.));
- c=vec3(.64,.7,.76)+vec3(.44,.33,.2)*flare+vec3(.04,.04,.05)*sin(7.*P.y);
- c*=1.-.16*smoothstep(.465,.499,abs(fract(a*47.)-.5));
- spec=.18;
- }
- if(K==4.){c*=.83+noise(P.xz*18.)*.20+noise(P.xz*78.+vec2(.8,.3)*P.y*50.)*.15;c*=.76+.24*smoothstep(.05,.81,P.y);}
- if(K==-1.){
- float jac=smoothstep(.21,.5,C.r-C.b);
- spec=.05+.25*jac;
- c*=1.+grain*.028+(noise((rel.xz+rel.y*vec2(.33,.71))*105.)-.5)*(.045+.055*jac);
- c*=1.-.28*exp(-pow(abs(rel.y-.79)*19.,2.))-.28*exp(-pow(abs(rel.y-1.18)*18.,2.));
- }
- if(K==0.&&P.y>5.)spec=.18;
- vec3 lit=vec3(.47,.557,.732)*(.88+.125*n.y)+vec3(.85,.65,.408)*max(0.,dot(n,sun))*(1.-shade);
- if(K==4.)lit+=vec3(.36,.34,.12)*max(0.,-dot(n,sun))*(1.-shade);
- if(K==3.||K==-2.)lit=mix(lit,vec3(1.),.79);
- if(K==-1.)lit+=vec3(.395,.30,.15)*(.77+.23*n.y);c*=lit;
- c+=vec3(1.,.839,.609)*spec*pow(max(0.,dot(halfDir,n)),24.)*(1.-shade);
- if(K==-1.)c+=vec3(1.,.69,.34)*rim*(.065+.38*max(0.,dot(n,sun)))*(1.-shade);
- if(K==0.&&C.r>.99&&C.g>.82&&P.y>3.7)c+=vec3(.7,.5,.3);
- c=mix(c,vec3(.786,.854,.962),1.-exp(-dist*dist*.000008-dist*.00064));
- c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.115);
- if(K>=6.|| (P.z>84.2&&P.z<100.2&&abs(P.x)<9.95&&P.y<8.55)|| (K==-1.&&player.z>84.16&&abs(player.x)<64.&&player.z<192.)){
+ {
  float rink=smoothstep(104.,117.,P.z);
  vec3 lightDir=normalize(vec3(-.2,1.,.28));
  float key=.71+.3*max(0.,dot(n,lightDir));
@@ -247,7 +204,7 @@ void main(){
  float rig=pow(abs(cos((a.x+ray.x*22.)*.64)),24.)*smoothstep(.2,.8,ray.y);
  c+=vec3(.10,.12,.15)*rig;
  }
- if(K==-1.)c+=vec3(.34,.265,.196)*rim;
+ if(K==-1.)c+=vec3(.15,.128,.09)*rim;
  if(P.y<3.71&&P.z<116.&&P.z>83.&&K!=8.&&K!=-1.){
  vec2 b=abs(fract(P.xz*1.26)-.5);
  float aa=clamp(max(fwidth(P.x),fwidth(P.z)),.002,.08);
@@ -329,7 +286,7 @@ void main(){
  c=C*(diffuse+grainFade*(rough-.5)*(K==82.?.31:K==80.?.15:.04))+vec3(1.,.94,.83)*lobes*gloss;
  }
  if(K==92.||K==93.){
- vec3 color=texture(peopleMap,C.xy).rgb;
+ vec3 color=texture(peopleMap,baseColor.xy).rgb*m.ao;
  float ndl=max(0.,dot(n,normalize(vec3(-.25,1.,.48))));
  c=color*(.79+.24*ndl);
  }
@@ -417,13 +374,43 @@ void main(){
  
  if(P.y>2.12&&P.y<2.85&&K==35.)c*=1.07-.15*smoothstep(2.6,2.85,P.y);
  }
- color=vec4(c+grain*.008,1.);
+ if(K!=8.&&K!=12.&&K!=39.){
+  m.rgb=c;
+  float pool=.5+.5*cos(P.x*1.36)*cos(P.z*1.36);
+  vec3 lamps=vec3(.95,.90,.83)*(.75+.48*pool);
+  vec3 interior=illuminate(m,v,normalize(vec3(.26,1.,-.39)),lamps,vec3(.51,.56,.64),vec3(.71,.74,.79));
+  c=grade(mix(c*c*m.ao,interior,.51)*(1.-.34*contact));
+ }
+ color=vec4(c+grain*.004,1.);
 }`
 const main=program(vs,fs),sky=program(`out vec2 uv;void main(){uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(uv,1,1);}`,`in vec2 uv;out vec4 color;uniform vec3 front,rightV,upV;uniform vec2 scale;
-float hash(vec2 p){return fract(sin(dot(mod(p,1000.),vec2(31.3,87.7)))*14583.12);}
-float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
-void main(){vec3 d=normalize(front+rightV*uv.x/scale.x+upV*uv.y/scale.y);vec2 p=d.xz/max(.02,d.y)*.84;float v=noise(p)*.56+noise(p*2.7)*.27+noise(p*6.)*.12+noise(p*16.)*.05;
-vec3 c=mix(vec3(.86,.921,.96),vec3(.185,.51,.844),smoothstep(-.09,.42,d.y));color=vec4(mix(c,vec3(.99,.97,.94),smoothstep(.525,.758,v)*smoothstep(.025,.16,d.y)),1);}`)
+uniform sampler2D horizon;
+void main(){
+ vec3 d=normalize(front+rightV*uv.x/scale.x+upV*uv.y/scale.y);
+ vec2 p=vec2(atan(d.x,d.z)*.15915494+.796,.5-asin(d.y)*.31830989);
+ vec3 c=texture(horizon,p).rgb;
+ color=vec4(mix(vec3(.84,.86,.89),c,.86*smoothstep(-.06,.19,d.y)),1.);
+}`)
+const skyImage=new Image()
+g.activeTexture(g.TEXTURE14);g.bindTexture(g.TEXTURE_2D,g.createTexture())
+g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([184,202,223,255]))
+for(const p of [sky,main]){g.useProgram(p);g.uniform1i(g.getUniformLocation(p,'horizon'),14)}
+g.activeTexture(g.TEXTURE0)
+skyImage.onload=()=>{
+ g.activeTexture(g.TEXTURE14)
+ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,skyImage)
+ g.generateMipmap(g.TEXTURE_2D);g.activeTexture(g.TEXTURE1)
+}
+skyImage.src='data:image/jpeg;base64,SKY_DATA'
+// Render depth without evaluating lighting and material lookups.
+const depth=program(vs,`flat in float K;in vec3 baseColor;
+void main(){
+ if(K==-10.){
+  vec2 p=baseColor.xy*2.-1.;
+  float rib=abs(p.x);
+  if(rib>.034&&abs(fract(p.y*3.-rib*.73)-.5)>.39-.26*rib-.19*abs(p.y))discard;
+ }
+}`)
 function vao(v,i,attrs){
  let a=g.createVertexArray();g.bindVertexArray(a)
  for(let [target,data] of [[g.ARRAY_BUFFER,v],[g.ELEMENT_ARRAY_BUFFER,i]]){g.bindBuffer(target,g.createBuffer());g.bufferData(target,data,g.STATIC_DRAW)}
@@ -442,26 +429,24 @@ g.bufferData(g.ARRAY_BUFFER,longUV,g.STATIC_DRAW)
 g.vertexAttribPointer(2,2,F,false,8,0)
 let frames=new Float32Array(raw.buffer,off+ni*4),mix=new Float32Array(frames.slice(0,624))
 let loc=(s,p=main)=>g.getUniformLocation(p,s)
-let tex=g.createTexture();g.bindTexture(g.TEXTURE_2D,tex)
-g.texStorage2D(g.TEXTURE_2D,1,g.DEPTH_COMPONENT24,3072,3072)
-for(let t of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,t,g.NEAREST)
-let fb=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,tex,0)
-g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);g.bindTexture(g.TEXTURE_2D,null)
-g.enable(g.DEPTH_TEST);g.useProgram(main);g.viewport(0,0,3072,3072);g.clear(g.DEPTH_BUFFER_BIT);g.uniform1i(loc('pass'),2);g.bindVertexArray(land);g.drawElements(g.TRIANGLES,insideStart,g.UNSIGNED_INT,0)
-g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindTexture(g.TEXTURE_2D,tex)
-let actorTex=g.createTexture();g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,actorTex)
-g.texStorage2D(g.TEXTURE_2D,1,g.DEPTH_COMPONENT24,512,512)
-for(let t of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,t,g.NEAREST)
-let heroFb=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,heroFb);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,actorTex,0)
-g.drawBuffers([g.NONE]);g.readBuffer(g.NONE);g.bindFramebuffer(g.FRAMEBUFFER,null);g.uniform1i(loc('actorDepth'),1)
+GRAPHICS
+VISIBILITY
 function heroPass(){
- g.useProgram(main);g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,heroFb)
- g.viewport(0,0,512,512);g.clear(g.DEPTH_BUFFER_BIT);g.uniform1i(loc('pass'),3)
- g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform4fv(loc('bones[0]'),doorPushPose())
+ g.useProgram(depth);g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,null);g.bindFramebuffer(g.FRAMEBUFFER,heroFb)
+ g.viewport(0,0,actorSize(),actorSize());g.clear(g.DEPTH_BUFFER_BIT);g.uniform1i(loc('pass',depth),3)
+ g.uniform3f(loc('player',depth),X,renderHeight(),Z);g.uniform1f(loc('head',depth),heading);g.uniform4fv(loc('bones[0]',depth),doorPushPose())
  g.bindVertexArray(man);g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
  g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindTexture(g.TEXTURE_2D,actorTex)
 }
 
+MATERIAL_LOADER
+function atlasSource(image){
+ if(quality>=2)return image
+ const target=document.createElement('canvas')
+ target.width=target.height=2048
+ target.getContext('2d').drawImage(image,0,0,2048,2048)
+ return target
+}
 const longImage=new Image(),longTex=g.createTexture()
 g.useProgram(main);g.uniform1i(loc('longAtlas'),8)
 g.activeTexture(g.TEXTURE8);g.bindTexture(g.TEXTURE_2D,longTex)
@@ -469,7 +454,7 @@ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([
 g.activeTexture(g.TEXTURE1)
 longImage.onload=()=>{
  g.activeTexture(g.TEXTURE8);g.bindTexture(g.TEXTURE_2D,longTex)
- g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,longImage)
+ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,atlasSource(longImage))
  g.generateMipmap(g.TEXTURE_2D)
  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
  let an=g.getExtension('EXT_texture_filter_anisotropic')
@@ -484,14 +469,16 @@ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array([
 g.activeTexture(g.TEXTURE1)
 kitImage.onload=()=>{
  g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_2D,kitTex)
- g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,kitImage)
+ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,atlasSource(kitImage))
  g.generateMipmap(g.TEXTURE_2D)
  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
  let an=g.getExtension('EXT_texture_filter_anisotropic')
  if(an)g.texParameterf(g.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,g.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)))
  g.activeTexture(g.TEXTURE1)
 }
-kitImage.src='data:image/jpeg;base64,KIT_DATA'
+function requestKit(){
+ if(!kitImage.src)kitImage.src='data:image/jpeg;base64,KIT_DATA'
+}
 
 function foyerSigns(){
  const canvas=document.createElement('canvas')

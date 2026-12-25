@@ -51,7 +51,7 @@ const mobile=(()=>{
   if(locker())return ['Осмотреть','look','KeyV']
   return ['Действие','hand','KeyE']
  }
- const blocked=()=>interaction||wheelOpen||orderMenu||mascotLocks()
+ const blocked=()=>settingsOpen||interaction||wheelOpen||orderMenu||mascotLocks()
  function release(id){
   const f=fingers.get(id)
   if(!f)return

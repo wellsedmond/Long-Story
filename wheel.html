@@ -1,0 +1,60 @@
+<style>
+:root{--ink:#141414;--paper:#e8dfc9;--gold:#c6a15b;--light:#e8cf91;--jade:#537d70;--seal:#a63226}
+#itemWheel{position:fixed;inset:0;display:grid;place-items:center;z-index:9;opacity:0;visibility:hidden;pointer-events:none;background:radial-gradient(ellipse,#15171239,#10130ee0);backdrop-filter:blur(4px);transition:opacity .19s,visibility .19s;color:var(--paper);user-select:none}
+#itemWheel.open{opacity:1;visibility:visible;pointer-events:auto}
+#itemWheel .item-ring{width:min(87vw,77vh,660px);aspect-ratio:1;position:relative;border-radius:100%;container-type:inline-size;transform:scale(.91);transition:transform .2s ease-out;background:radial-gradient(circle,#171916fa 0 29%,#1a1b18ed 41%,#111511dd 70%);box-shadow:0 12px 60px #08090794,inset 0 0 60px #0008,0 0 0 1px #e8cf918a,0 0 0 7px #14141466,0 0 0 8px #c6a15b5c}
+#itemWheel.open .item-ring{transform:scale(1)}
+#sectors,.item-choice,.item-center{position:absolute}
+#sectors{inset:0;width:100%;height:100%;overflow:visible}
+#sectors path{fill:#15151133;stroke:#e8cf914a;stroke-width:.7;transition:fill .16s}
+#sectors path.active{fill:#c6a15b3a;stroke:var(--light);stroke-width:1.6;filter:drop-shadow(0 0 6px #c6a15b5c)}
+.item-choice{width:24%;height:22%;transform:translate(-50%,-50%);background:transparent;border:0;color:var(--paper);display:grid;place-content:center;justify-items:center;gap:1cqw;font:500 clamp(10px,2.4cqw,17px) system-ui;cursor:pointer;transition:color .15s,transform .15s;padding:0}
+.item-choice.active{transform:translate(-50%,-50%) scale(1.09);color:var(--light);filter:drop-shadow(0 0 6px #dca45363)}
+.item-choice svg{width:10cqw;height:10cqw}
+.item-center{inset:24.6%;display:grid;align-content:center;justify-items:center;text-align:center;border-radius:50%;box-shadow:inset 0 0 38px #0008,0 0 0 1px #c6a15b77;gap:1.35cqw;background:radial-gradient(ellipse at 50% 20%,#37362e,#131715 85%);pointer-events:none}
+.item-center svg{width:14cqw;height:14cqw;color:var(--light)}
+.item-center strong{font:normal 5.1cqw Georgia,serif;color:var(--light)}
+.item-center span{font:500 2.3cqw system-ui;letter-spacing:.04em}
+.item-center small{width:80%;font:2.45cqw/1.35 system-ui;color:#e8dfc9cf}
+.item-center:after{content:'';width:30%;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.wheel-guide,.wheel-caption{position:absolute;left:4%;right:4%;text-align:center;font:500 clamp(12px,1.8vmin,16px) system-ui;letter-spacing:.04em}
+.wheel-guide{bottom:3.2%}.wheel-caption{top:3.6%;letter-spacing:.27em;color:var(--light)}
+.touch .wheel-guide,.touch .wheel-caption{display:none}
+@media(max-height:440px){.wheel-guide,.wheel-caption{display:none}.item-center small,.item-choice span{display:none}.item-center strong{font-size:5.7cqw}.item-center span{font-size:3.6cqw}}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <linearGradient id="tin"><stop stop-color="#6f685b"/><stop offset=".36" stop-color="#fff3cd"/><stop offset=".7" stop-color="#c5a870"/><stop offset="1" stop-color="#655842"/></linearGradient>
+  <symbol id="icon-spray" viewBox="0 0 64 64">
+   <g transform="rotate(18 32 32)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M25 14V8h3V3h9v5h3v6l5 4v39q-13 5-26 0V18Z" fill="url(#tin)"/>
+    <path d="M19 19q13 3 26 0v34q-13 4-26 0z" fill="#36283f"/>
+    <path d="M20 48 44 24l-3 10 4-2-24 19 7-11-8 3Z" fill="#966797" stroke="none"/>
+    <path d="M21 25h10m-9 3h7m7 21h7M25 14h15M25 9h15M22 20v33"/>
+    <circle cx="32" cy="5.8" r="1.4" fill="#141414" stroke="none"/>
+   </g>
+  </symbol>
+  <symbol id="icon-hand" viewBox="0 0 64 64">
+   <g stroke="currentColor" stroke-width="2" fill="#272920" stroke-linejoin="round">
+    <path d="M15 45 7 28l4-9 7 2 3-10 8 1 4-5 7 2 2 6 6-1 5 5-2 15-6 10-1 11-27 3Z"/>
+    <path d="m11 20 9 10 1-19m8 1 1 17 2 4m10-18-2 13m-23 16 28-2m-30 6 31-2-2 10-26 3Z"/>
+    <path d="m46 38-9-8-13-3-7 4 5 7 9-1 5 6" fill="#706044"/>
+    <path d="m23 51 15-1m-13-33 1 8m9-12 1 13" stroke-width="1.3"/>
+   </g>
+  </symbol>
+  <symbol id="icon-ticket" viewBox="0 0 64 64">
+   <g transform="rotate(-23 32 32)" stroke="currentColor" stroke-width="2" fill="none">
+    <path d="M5 15h54v12q-10 5 0 10v12H5V37q10-5 0-10Z" fill="#30443c"/>
+    <path d="M41 16v32" stroke-dasharray="3 3"/><path d="M16 22h19m-19 5h14m-14 8v8m4-8v8m3-8v8m5-8v8m3-8v8m3-8v8m14-21v20"/>
+   </g>
+  </symbol>
+ </defs>
+</svg>
+<div id="itemWheel" role="dialog" aria-modal="true" aria-label="Быстрый выбор" aria-hidden="true">
+ <div class="wheel-caption">ПРЕДМЕТЫ</div>
+ <div class="item-ring" id="ring">
+  <svg id="sectors" viewBox="-250 -250 500 500" aria-hidden="true"></svg>
+  <div class="item-center" id="itemDetail" aria-live="polite"></div>
+ </div>
+ <div class="wheel-guide">Отпустите Tab для выбора　 ·　 Esc / ПКМ для отмены</div>
+</div>
