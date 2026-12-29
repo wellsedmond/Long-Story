@@ -11,14 +11,10 @@ function crowdPlan(){
 function rinkRadius(x,z){
  return Math.hypot(Math.max(0,Math.abs(x)-22),Math.max(0,Math.abs(z-144)-6))-8
 }
-function sectorCoords(s,x,z){
- const a=Math.sin(s.angle),b=Math.cos(s.angle),zz=z-144,det=b*b+1.22*a*a
- return [(x*b+1.22*a*zz)/det,(a*x-b*zz)/det]
-}
 function tunnelAt(sectors,x,z,margin=0){
  for(const s of sectors){
   const [u,r]=sectorCoords(s,x,z)
-  if(r>=s.mouth-margin&&r<=50.05+margin&&Math.abs(u)<s.half+margin)return {s,u,r}
+  if(r>=s.mouth-margin&&r<=50.05+margin&&Math.abs(u)<portalWidth(s,r)+margin)return {s,u,r}
  }
  return null
 }
@@ -32,21 +28,6 @@ function ticketMount(s,i){
  return {x:1.22*r*Math.sin(a)+offset*tx+.205*tz,
   z:144-r*Math.cos(a)+offset*tz-.205*tx,tx,tz,angle:Math.atan2(tz,tx),id:s.id*2+i}
 }
-function foyerLayout(){
- return Array.from({length:8},(_,id)=>{
-  let angle=id*Math.PI/4, tangent=[Math.cos(angle),Math.sin(angle)]
-  const point=(u,r,y=3.63)=>[Math.sin(angle)*r*1.22+tangent[0]*u,y,144-Math.cos(angle)*r+tangent[1]*u]
-  let lo=8,hi=49
-  for(let j=0;j<20;j++){
-   const m=(lo+hi)/2,[x,,z]=point(0,m)
-   if(rinkRadius(x,z)<15.37)lo=m
-   else hi=m
-  }
-  const half=id===0?2.54:1.75
-  return {id,number:201+id,angle,point,mouth:hi,half,stewardU:-half+.62}
- })
-}
-
 function cutTunnelPolygon(points,s,planeIndex=0){
  const planes=[
   p=>s.half+.005-sectorCoords(s,p[0],p[2])[0],
@@ -468,19 +449,23 @@ function crest(cx,y,z,r,flat){
  mode=prevMode
 }
 group("Foyer")
-const sectors=foyerLayout()
+const lower=foyerLayout(),upperDeck=foyerLayout(true),sectors=lower
+for(const upper of [false,true]){
+const sectors=upper?upperDeck:lower
+const P=(a,r,y)=>[sin(a)*(r+(upper?16:0))*1.22,y+(upper?upperRise:0),144-cos(a)*(r+(upper?16:0))]
 for(let i=0;i<256;i++){
  const a=T*(i-.5)/256,b=a+T/256,m=(a+b)/2
  const opening=sectors.some(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle)))<.038)
- const entrance=abs(Math.atan2(sin(m),cos(m)))<.143
+ const shaft=sectors.some(s=>s.id%2===0&&abs(Math.atan2(sin(m-s.angle),cos(m-s.angle))*(upper?66:55)*(s.id%4?1:1.22)-5)<2.6)
+ const entrance=!upper&&abs(Math.atan2(sin(m),cos(m)))<.143
  const surface=(c,r,h,R,H)=>face(c,P(a,r,h),P(b,r,h),P(b,R,H),P(a,R,H))
- mode=40;surface(0xd0cdc6,49.5,3.63,56.7,3.63)
- mode=41;surface(0xf1eee6,49.5,7.67,56.7,7.67)
- if(!opening){
+ mode=40;surface(0xd0cdc6,shaft&&upper?52:49.5,3.63,56.7,3.63)
+ mode=41;surface(0xf1eee6,49.5,7.67,shaft&&!upper?52:56.7,7.67)
+ if(!opening&&!(upper&&shaft)){
   surface(0xf1eee8,49.5,3.63,49.5,7.67)
   mode=42;surface(0x807d75,49.49,3.64,49.49,3.76)
  }
- if(!entrance){
+ if(!entrance&&(upper||!shaft)){
   mode=41;surface(0xf5f2ea,56.7,3.63,56.7,4.52);surface(0xf5f2ea,56.7,7.28,56.7,7.67)
   mode=42
   for(const height of [4.54,7.24])beam(0x6d7f89,P(a,56.67,height),P(b,56.67,height),.09)
@@ -490,6 +475,8 @@ for(let i=0;i<256;i++){
  mode=41;surface(0xfffaf0,49.46,7.25,49.46,7.67)
  if(i%2===0){mode=8;beam(0xfff8ea,P(m,50.7,7.61),P(m,55.6,7.61),.065)}
 }
+}
+liftGeometry(face,beam,cube,k=>mode=k)
 const counterFood=Object.fromEntries(['hotdog','burger','drink'].map(kind=>[kind,makeFood(kind)]))
 function placeFood(kind,origin,angle){
  const {vertices,faces}=counterFood[kind],first=v.length/10,c=cos(angle),s=sin(angle)
@@ -497,7 +484,7 @@ function placeFood(kind,origin,angle){
  for(const a of vertices)v.push(...add(origin,rotate(a.p)),...rotate(a.n),...a.rgb,a.material)
  for(const [a,b,c] of faces)idx.push(first+a,first+b,first+c)
 }
-for(const s of sectors){
+for(const s of [...lower,...upperDeck]){
  const {point:p}=s
  const tangent=[cos(s.angle),0,sin(s.angle)],radial=[1.22*sin(s.angle),0,-cos(s.angle)]
  const solid=(c,u,r,y,w,h,d)=>cube(c,p(u,r,y+h/2),mul(tangent,w),[0,h,0],mul(radial,d))
@@ -507,38 +494,42 @@ for(const s of sectors){
   face(white,p(u-flip*w/2,r,y+h/2),p(u+flip*w/2,r,y+h/2),p(u+flip*w/2,r,y-h/2),p(u-flip*w/2,r,y-h/2))
   for(let i=0;i<4;i++){
    v[start+i*10+6]=((id%4)*512+(i===0||i===3?1:511))/2048
-   v[start+i*10+7]=(Math.floor(id/4)*112+(i<2?1:111))/1024
+   v[start+i*10+7]=(Math.floor(id/4)*112+(i<2?1:111))/1344
   }
   mode=priorMode
  }
- const tunnelLength=49.75-s.mouth,tunnelCenter=(49.75+s.mouth)/2
- mode=40;solid(0xc9c6be,0,tunnelCenter,3.55,s.half*2,.081,tunnelLength)
- mode=41
- for(const u of [-s.half,s.half])solid(0xf4f0e7,u,tunnelCenter,3.63,.19,3.14,tunnelLength)
- solid(0xf4f0e7,0,tunnelCenter,6.71,s.half*2+.24,.15,tunnelLength)
+ const stops=[s.mouth,s.recess,s.landing,49.75]
+ for(let j=1;j<stops.length;j++){
+  const a=stops[j-1],b=stops[j],l=j===1?1.26:s.half,r=j===1?1.26:s.half
+  const w=j===2?1.26:l
+  mode=40;face(0xc9c6be,p(-w,a,3.63),p(-r,b,3.63),p(r,b,3.63),p(w,a,3.63))
+  mode=41
+  for(const k of [-1,1])face(0xf4f0e7,p(k*w,a,3.63),p(k*r,b,3.63),p(k*r,b,6.71),p(k*w,a,6.71))
+  face(0xf4f0e7,p(-w,a,6.71),p(w,a,6.71),p(r,b,6.71),p(-r,b,6.71))
+ }
  solid(0xf4f0e7,0,49.49,6.66,5.5,1.04,.24)
  for(const u of [-s.half,s.half]){
-  mode=42;solid(0x88847b,u,tunnelCenter,3.64,.045,.12,tunnelLength)
+  mode=42
   solid(0x344c61,u,s.mouth,3.63,.21,3.15,.22)
   mode=41;solid(0xeeeae2,u,49.53,3.63,.5,3.15,.42)
   mode=42;solid(0x35485d,u,44.22,3.63,.18,2.52,.23)
  }
  mode=42;solid(0x35485d,0,44.22,6.12,s.half*2,.16,.23)
  solid(0x344c61,0,s.mouth,6.63,s.half*2+.20,.17,.22)
- sign(s.id,0,49.65,7.10,2.52,.47)
- sign(8+s.id,-1.89,49.65,7.11,1.08,.33)
- sign(16+s.id,1.89,49.65,7.11,1.08,.33)
- sign(24+s.id,0,s.mouth-.13,6.70,2.05,.23,-1)
+ sign(s.upper?40+s.id:s.id,0,49.65,7.10,2.52,.47)
+ if(!s.upper)sign(8+s.id,-1.89,49.65,7.11,1.08,.33)
+ if(!s.upper)sign(16+s.id,1.89,49.65,7.11,1.08,.33)
+ sign(s.upper?40+s.id:24+s.id,0,s.mouth-.13,6.70,2.05,.23,-1)
  for(let r=s.mouth+.75;r<49;r+=2.35){mode=8;solid(0xfffaeb,0,r,6.674,s.half*1.52,.04,.075)}
  for(const side of [-1,1]){
   const pivot=side*(s.half-.14),w=s.half-.161,center=pivot-side*w/2
-  mode=(side<0?60:68)+s.id
+  mode=(side<0?60:68)+s.id+(s.upper?16:0)
   solid(0x263e53,center,44.22,3.64,w,2.47,.12)
   solid(0x48677f,center,44.16,4.23,w-.18,1.68,.04)
   solid(0xabb7bb,side*.18,44.32,4.63,.18,.07,.07)
   solid(0x9caab1,side*.18,44.12,4.63,.18,.07,.07)
  }
- for(let i=0;i<2;i++){
+ if(!s.upper)for(let i=0;i<2;i++){
   const {id,x,z,tx,tz}=ticketMount(s,i),origin=[x,3.63,z]
   const tangent=[tx,0,tz],normal=[tz,0,-tx]
   const at=(x,y,d)=>add(add(origin,mul(tangent,x)),[normal[0]*d,y,normal[2]*d])
@@ -592,7 +583,7 @@ for(const s of sectors){
  }
  ball(0xc39575,...p(u,r+.141,5.100),.023,.024,.026,10,7)
  ball(0x74483e,...p(u,r+.123,5.055),.030,.008,.013,10,6)
- if(s.id%2===0){
+ if(!s.upper&&s.id%2===0){
   const center=-9.6
   const rear=56.21
   const rim=u=>53.80+.42*((u-center)/2.73)**2
@@ -1109,6 +1100,27 @@ mode=9
 for(let n=roomBase;n<v.length;n+=10)v[n]+=31
 for(let b of bounds.slice(roomColliders))b[0]+=31
 group("Bowl")
+if(instanced){
+ importBowl(v,idx,seatGroups)
+ // Two shallow steps close the height difference at the bench-side aisle.
+ for(let i=0;i<2;i++){
+  const h=.25+.2*i,z=128.35-i*.4
+  box(0x687283,0,.05,z,1.35,h-.05,.4)
+  const a=[-.675,h,z-.2],b=[.675,h,z-.2],c=[.675,h,z+.2],d=[-.675,h,z+.2]
+  registerFloor(a,b,c);registerFloor(a,c,d)
+ }
+ mode=9
+ // Front gallery around the upper tier, following the rounded rink perimeter.
+ for(let i=0;i<260;i++){
+  const a=gallery(i,46.21),b=gallery(i+1,46.21)
+  const c=gallery(i+1,44.1),d=gallery(i,44.1)
+  face(0x666d77,a,b,c,d)
+  registerFloor(a,b,c);registerFloor(a,c,d)
+  const top=p=>add(p,[0,1.04,0])
+  beam(steel,top(c),top(d),.075)
+  beam(steel,c,top(c),.05)
+ }
+}else{
 function seat(p,dx,dz,col){
  let [x,y,z]=p
  let P=(u,h,d)=>[x+dx*u-dz*d,y+h,z+dz*u+dx*d]
@@ -1236,7 +1248,9 @@ for(let i=0;i<160;i++){
  if(z>144||abs(abs(x)-6.5)>1.55)oriented(27.15,9.12,.12,2)
  oriented(32.4,9.12,.16,3)
 }
+}
 group("Scoreboard")
+if(!instanced){
 mode=9;
 for(let i=0;i<160;i+=4){
  for(let h of [10.4,13.78,17.1]){
@@ -1273,6 +1287,10 @@ for(let i=0;i<160;i++){
  beam(steel,oval(i,d,18.42),oval(i+1,d,18.42),.2)
  if(i%2===0){mode=8;beam(white,oval(i,d,18.18),oval(i+.72,d,18.18),.33,.17);mode=9}
  }
+}
+}else{
+ mode=9;box(ink,0,34,144,191,.3,148)
+ for(let i=-8;i<=8;i++)beam(steel,[i*9,33,78],[i*9,33,210],.32)
 }
 box(ink,0,9.85,144,14.4,6.22,10.38)
 for(let s of [-1,1]){

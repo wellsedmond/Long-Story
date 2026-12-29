@@ -1,3 +1,23 @@
+// Fixed architecture needs neither the character rig nor material atlases.
+const bowlProgram=program(`
+ layout(location=0) in vec3 p;
+ layout(location=1) in vec3 n;
+ layout(location=2) in vec3 rgb;
+ layout(location=3) in float kind;
+ uniform vec3 eye,front,rightV,upV;
+ uniform vec2 scale;
+ out vec3 tint;
+ void main(){
+  vec3 d=p-eye;
+  float z=dot(d,front);
+  gl_Position=vec4(scale*vec2(dot(d,rightV),dot(d,upV)),z*1.00045-.14003,z);
+  float light=.67+.32*abs(dot(n,normalize(vec3(-.2,1.,.28))));
+  tint=kind==8.?rgb*1.28:rgb*light*vec3(.98,1.,1.05);
+ }`,`
+ in vec3 tint;
+ out vec4 color;
+ void main(){color=vec4(tint,1.);}
+`)
 // The mesh order follows construction order. Bound small runs of nearby
 // triangles once and coalesce adjacent visible runs into one draw call.
 const batches=(()=>{
@@ -27,10 +47,13 @@ const batches=(()=>{
 })()
 function visibleBatches(eye,front,right,up,lensX,lensY){
  const fx=hypot(1,lensX),fy=hypot(1,lensY),runs=[]
- const outside=Z<72,deep=indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)
+ const outside=Z<72&&Y<9,deep=indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)
+ const hall=inFoyer()&&!tunnelAt(sectors,X,Z,1)
  const room=locker()&&Z<115.5&&front[2]<-.7&&abs(X-15.5)<4
  for(const batch of batches){
   const {start,end,name,id,center,radius:r}=batch
+  if(hall&&["Bowl","Scoreboard","TeamRooms","DressingRoom","Ice"].includes(name))continue
+  if(name==="Arena"&&(indoors()||inFoyer()))continue
   if(deep&&start<insideStart||outside&&start>=insideStart&&start<insideEnd)continue
   if(room&&name!=='DressingRoom'&&name!=='TeamRooms')continue
   let x,y,z
@@ -47,8 +70,17 @@ function visibleBatches(eye,front,right,up,lensX,lensY){
    abs(up[0]*x+up[1]*y+up[2]*z)*lensY>depth+fy*r)continue
   if(id>=0&&depth>[27,44,65,95][quality])continue
   const last=runs[runs.length-1]
-  if(last&&last.end===start)last.end=end
-  else runs.push({start,end})
+  const fixed=name==="Bowl"
+  if(last&&last.end===start&&fixed===last.fixed)last.end=end
+  else runs.push({start,end,fixed})
  }
- for(const {start,end} of runs)g.drawElements(g.TRIANGLES,end-start,g.UNSIGNED_INT,start*4)
+ if(runs.some(r=>r.fixed)){
+  g.useProgram(bowlProgram)
+  for(const [name,value] of Object.entries({eye,front,rightV:right,upV:up}))
+   g.uniform3fv(loc(name,bowlProgram),value)
+  g.uniform2f(loc('scale',bowlProgram),lensX,lensY)
+  for(const {start,end,fixed} of runs)if(fixed)g.drawElements(g.TRIANGLES,end-start,g.UNSIGNED_INT,start*4)
+  g.useProgram(main)
+ }
+ for(const {start,end,fixed} of runs)if(!fixed)g.drawElements(g.TRIANGLES,end-start,g.UNSIGNED_INT,start*4)
 }

@@ -2,10 +2,23 @@
 const drawArena=(()=>{
  const bytes=Uint8Array.from(atob('ARENA_MODELS'),c=>c.charCodeAt(0))
  let offset=0
- const models=Array.from({length:10},()=>{
+ const models=Array.from({length:10},(_,id)=>{
   const [nv,ni]=new Uint32Array(bytes.buffer,offset,2)
   offset+=8
-  const mesh=vao(new Float32Array(bytes.buffer,offset,nv*14),new Uint32Array(bytes.buffer,offset+nv*56,ni),
+  const verts=new Float32Array(bytes.buffer,offset,nv*14)
+  let indices=new Uint32Array(bytes.buffer,offset+nv*56,ni)
+  // The distant FBX consists of boxes. Keep just the front of each backrest
+  // and the top of each cushion, with the original colour and normal.
+  if(id>1&&id%2){
+   const keep=[]
+   for(let j=0;j<ni;j+=3){
+    const q=14*indices[j]
+    if(verts[q+4]<-.9||verts[q+5]>.9&&verts[q+2]<.7)
+     keep.push(indices[j],indices[j+1],indices[j+2])
+   }
+   indices=Uint32Array.from(keep)
+  }
+  const mesh=vao(verts,indices,
    [[3,F,false,56,0],[3,F,false,56,12],[3,F,false,56,24],[3,F,false,56,36],[2,F,false,56,48]])
   offset+=nv*56+ni*4
   const buffer=g.createBuffer()
@@ -15,7 +28,7 @@ const drawArena=(()=>{
    g.vertexAttribPointer(i+5,4,F,false,32,i*16)
    g.vertexAttribDivisor(i+5,1)
   }
-  return {mesh,buffer,ni,instances:[]}
+  return {mesh,buffer,ni:indices.length,instances:[]}
  })
  const canvas=document.createElement('canvas')
  canvas.width=2048;canvas.height=1024
@@ -88,14 +101,16 @@ const drawArena=(()=>{
  return (eye,front,right,up,scale)=>{
   if(!entered&&!indoors())return
   for(const m of models)m.instances.length=0
-  for(const s of sectors){
+  for(const s of allSectors){
    const pose=[...s.point(0,48.14),Math.cos(s.angle),Math.sin(s.angle),s.half,
     s.exitPass||s.lane===-1?s.open:0,s.exitPass||s.lane===1?s.open:0]
    models[0].instances.push(...pose);models[1].instances.push(...pose)
   }
-  for(const {pose,model} of (locker()||inFoyer()&&!tunnelAt(sectors,X,Z,1)?[]:scene.seatGroups)){
+  for(const {pose,model} of ((!indoors()&&!inFoyer()&&Z<78)||locker()||inFoyer()&&!tunnelAt(sectors,X,Z,1)?[]:scene.seatGroups)){
    const x=pose[0]-eye[0],y=pose[1]-eye[1],z=pose[2]-eye[2]
-   if(x*front[0]+y*front[1]+z*front[2]<-2)continue
+   const depth=x*front[0]+y*front[1]+z*front[2]
+   if(depth< -2||Math.abs(x*right[0]+y*right[1]+z*right[2])*scale[0]>depth+4||
+      Math.abs(x*up[0]+y*up[1]+z*up[2])*scale[1]>depth+4)continue
    models[model+(x*x+y*y+z*z>[36,81,121,225][quality]?1:0)].instances.push(...pose)
   }
   g.useProgram(shader)

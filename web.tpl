@@ -39,7 +39,7 @@ function program(v,f){
 }
 const light=`vec3 sun=normalize(vec3(-.83,.77,.41));vec3 shadowPos(vec3 a){vec3 q=a-vec3(0,7,33);vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,q)/88.,dot(cross(r,sun),q)/88.,-dot(sun,q)/185.);}vec3 localPos(vec3 p){vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,p)/3.,dot(cross(r,sun),p)/3.,-dot(sun,p)/6.);}`
 let vs=`layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 col;layout(location=3) in float kind;layout(location=4) in vec4 ids;layout(location=5) in vec4 weights;
-uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,iceSlide,home,away;uniform vec4 bays;uniform vec2 printDirection;uniform vec4 cabinetPose;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[16];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
+uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,iceSlide,home,away;uniform vec4 bays;uniform vec2 printDirection;uniform vec4 cabinetPose;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[32];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
 out vec3 P,N,baseColor,restP;flat out float K;
 `+light+`
 vec3 skin(vec4 v){
@@ -84,6 +84,10 @@ void main(){
    baseColor=signal>0.?vec3(.08,1.,.34):signal<0.?vec3(1.,.025,.01):vec3(.15,.55,1.);
    K=540.;
   }
+ }else if(kind>=92.&&kind<100.){
+ float id=kind-92.,a=floor(id*.5)*1.57079633;
+ float stepPhase=fract(clock*8.)*(mod(id,2.)<.5?1.:-1.)/80.;
+ P+=vec3(18.3*sin(a),17.7,-15.*cos(a))*stepPhase;K=42.;
  }else if(kind>=100.){
  int id=int(floor((kind-100.)*.1+.001));
  vec4 actor=npcPose[id],gait=npcGait[id];
@@ -97,7 +101,7 @@ void main(){
  mat2 rotate=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw));
  P.xz=rotate*P.xz+actor.xz;N.xz=rotate*N.xz;P.y+=actor.y;
  K=gait.w>.5?93.:92.;
- }else if(kind>=60.&&kind<76.){
+ }else if(kind>=60.&&kind<92.){
  vec4 hinge=sectorDoorHinges[int(kind)-60];
  mat2 rot=mat2(hinge.z,hinge.w,-hinge.w,hinge.z);
  P.xz=hinge.xy+rot*(P.xz-hinge.xy);N.xz=rot*N.xz;K=42.;
@@ -483,7 +487,7 @@ function requestKit(){
 function foyerSigns(){
  const canvas=document.createElement('canvas')
  const cellW=512,cellH=112
- canvas.width=2048;canvas.height=1024
+ canvas.width=2048;canvas.height=1344
  const ctx=canvas.getContext('2d')
  ctx.textAlign='center';ctx.textBaseline='middle'
  function label(id,value,size,color,weight=700){
@@ -493,10 +497,11 @@ function foyerSigns(){
   ctx.fillText(value,x,y,496)
  }
  for(let id=0;id<8;id++){
-  label(id,'СЕКТОР '+(201+id),76,'#30465b')
-  label(8+id,'← '+(201+(id+7)%8),75,'#566778',650)
-  label(16+id,(201+(id+1)%8)+' →',75,'#566778',650)
-  label(24+id,'СЕКТОР '+(201+id),76,'#fff4d8')
+  label(40+id,'СЕКТОР '+(400+portalNumbers[id]),76,'#30465b')
+  label(id,'СЕКТОР '+portalNumbers[id],76,'#30465b')
+  label(8+id,'← '+portalNumbers[(id+7)%8],75,'#566778',650)
+  label(16+id,portalNumbers[(id+1)%8]+' →',75,'#566778',650)
+  label(24+id,'СЕКТОР '+portalNumbers[id],76,'#fff4d8')
  }
  for(const [j,labelText] of ['ХОТ-ДОГ','БУРГЕР','НАПИТКИ'].entries()){
   label(32+j,labelText,78,'#f1f3f5')

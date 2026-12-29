@@ -12,7 +12,10 @@ page=page.replace('FINISH_SHADER',()=>fs.readFileSync('finishes.glsl','utf8'))
  .replace('DAYLIGHT_SHADER',()=>fs.readFileSync('daylight.glsl','utf8'))
  .replace('SKY_DATA',()=>fs.readFileSync('Materials/sky.jpg').toString('base64'))
  .replace('MATERIAL_LOADER',()=>fs.readFileSync('materials.js','utf8').replace('MATERIAL_DATA',()=>JSON.stringify(maps)))
-let src=fs.readFileSync('people-data.js','utf8')+fs.readFileSync('food.js','utf8')+'\n'+fs.readFileSync('geo.js','utf8').replaceAll('DRAGON_ROWS',fs.readFileSync('logo.json','utf8'));
+const arena=fs.readFileSync('v15.js','utf8')
+ .replace('V15_META',()=>fs.readFileSync('Tools/Arena/v15.json','utf8'))
+ .replace('V15_DATA',()=>fs.readFileSync('Tools/Arena/v15.bin').toString('base64'))
+let src=arena+'\n'+fs.readFileSync('people-data.js','utf8')+fs.readFileSync('food.js','utf8')+'\n'+fs.readFileSync('geo.js','utf8').replaceAll('DRAGON_ROWS',fs.readFileSync('logo.json','utf8'));
 // Four angular midpoints on the elliptical concourse. Both clients use the same poses.
 const merchSites=Array.from({length:4},(_,i)=>{
  const a=i*Math.PI/2+Math.PI/4-.148
@@ -51,6 +54,7 @@ page=page.replace('LONG_TEXTURE_DATA',fs.readFileSync('EmberDemo/Content/EmberDa
 page=page.replace('MASCOT_PORTRAIT_DATA',fs.readFileSync('References/Mascot/Face.jpg').toString('base64'))
 page=page.replace('SPRAY_DECAL_DATA',fs.readFileSync('References/Spray/Graffiti.webp').toString('base64'))
 fs.writeFileSync('Dragons-101.html',page.replace('KIT_DATA',fs.readFileSync('EmberDemo/Content/EmberData/kit.jpg').toString('base64')).replace('GEO_CODE',src).replace('BODY_DATA',fs.readFileSync('EmberDemo/Content/EmberData/body.bin').toString('base64')))
+if(process.argv.includes("--web"))process.exit(0)
 const a=eval(src+';district()')
 const buf=Buffer.alloc(16);[a.v.length/10,a.idx.length,a.doorStart,a.bounds.length].forEach((n,i)=>buf.writeUInt32LE(n,4*i))
 fs.writeFileSync('EmberDemo/Content/EmberData/park.bin',Buffer.concat([buf,Buffer.from(a.v.buffer),Buffer.from(a.idx.buffer),Buffer.from(new Float32Array(a.bounds.flat()).buffer)]))

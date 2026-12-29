@@ -122,6 +122,26 @@ with sync_playwright() as pw:
     js('advance(501)')
     send('End')
     assert js('paintMarks.length===1 && !keys.KeyF')
+    # Enter each escalator with a real touch gesture, then release the stick.
+    for i in range(4):
+        for side in (-1,1):
+            js("""([i,side])=>{
+              reset(3);entered=true;crowdEnabled=false
+              sectors=side<0?lowerSectors:upperSectors
+              const s=sectors[2*i]
+              ;[X,Y,Z]=s.point(5+.8*side,side<0?52.8:52.2)
+              yaw=heading=(side<0?PI:0)-s.angle
+              mobile.update()
+            }""",[i,side])
+            _,x,y=center('stick',0)
+            send('Start',(0,x,y))
+            send('Move',(0,x,y-85))
+            js('advance(12)')
+            send('End')
+            assert js('!!liftAt(X,Z) && !mobile.y'),(i,side)
+            js('advance(1080)')
+            assert js('ground&&!liftAt(X,Z)') and abs(js('Y')-(21.33 if side<0 else 3.63))<.01
+    print('PASS: all eight escalators using touch input')
     assert not errors,errors
     browser.close()
 server.shutdown()

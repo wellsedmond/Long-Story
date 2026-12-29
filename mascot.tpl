@@ -8,7 +8,7 @@ const mascotSave='upyr.mascot207.v1'
 let mascot={state:'Idle',revealed:false,accepted:false,completed:false,elapsed:0,facing:0,camera:null,maskOff:false,remaskTime:null}
 let kickLeft=0,kickContact=false,mascotJournal=false,mascotSound=null
 const mascotPose=new Float32Array(20)
-function mascotLocation(){return sectors[6].point(-4.5,53.79,3.63)}
+function mascotLocation(){return lowerSectors[6].point(-4.5,53.79,3.63)}
 
 function mascotReadProgress(){
  const states=[]
