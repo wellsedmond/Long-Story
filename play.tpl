@@ -523,9 +523,9 @@ function tick(dt){
  }
  if(riding){
   const {s,d,r,dir}=riding
-  const lateral=vx*cos(s.angle)+vz*sin(s.angle)
+  const lateral=vx*s.tz-vz*s.tx
   const u=dir>0?clamp(d+lateral*dt,-1.3,-.25):clamp(d+lateral*dt,.25,1.3)
-  const t=r+dir*liftSpeed*dt
+  const t=r+dir*liftSpeed*dt*15/s.run
   ;[X,,Z]=s.point(5+u,t)
   Y=liftHeight(t);vy=0;ground=true
  }else{
@@ -607,8 +607,8 @@ let hallBoom=3.35,lastCameraTime=-1
 function ridePitch(ride,yaw,pitch){
  if(!ride)return pitch
  const slope=clamp(min(ride.r-53,68-ride.r)/1.7,0,1)
- const along=sin(yaw)*sin(ride.s.angle)/1.22-cos(yaw)*cos(ride.s.angle)
- return clamp(pitch-smooth(slope)*Math.atan(1.15*along),-1.18,1.22)
+ const along=sin(yaw)*ride.s.tx+cos(yaw)*ride.s.tz
+ return clamp(pitch-smooth(slope)*Math.atan(upperRise*along/ride.s.run),-1.18,1.22)
 }
 function foyerCamera(origin,front,blocked,distance,time){
  const dt=lastCameraTime<0?.016:clamp(time-lastCameraTime,0,.1)
@@ -712,7 +712,7 @@ function draw(){
  if(p===sky){g.disable(g.DEPTH_TEST);g.bindVertexArray(null);g.drawArrays(g.TRIANGLES,0,3);g.enable(g.DEPTH_TEST)}
  }
  g.uniform1f(loc('exposure'),exposure)
- g.uniform3fv(loc('eye'),eye);g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform1f(loc('gate'),gate);g.uniform1f(loc('clock'),clock);g.uniform1f(loc('liftPhase'),(clock*liftSpeed*liftSteps/15)%1);g.uniform1f(loc('iceSlide'),iceSlide);g.uniform1f(loc('home'),panels[1].t);g.uniform1f(loc('away'),panels[0].t);for(let j=0;j<8;j++){
+ g.uniform3fv(loc('eye'),eye);g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform1f(loc('gate'),gate);g.uniform1f(loc('clock'),clock);g.uniform1f(loc('liftPhase'),clock*liftSpeed*liftSteps);g.uniform4fv(loc('liftFrames[0]'),liftFrames);g.uniform1f(loc('iceSlide'),iceSlide);g.uniform1f(loc('home'),panels[1].t);g.uniform1f(loc('away'),panels[0].t);for(let j=0;j<8;j++){
  let o=bays[j%4],{x,z,c,b}=leaf(o,j<4?-1:1,o.t)
  hinges.set([x,z,c,b],j*4)
  }
@@ -740,6 +740,13 @@ function draw(){
  drawArena(eye,front,right,up,[lens*h/w,lens])
  drawMerch(eye,front,right,up,[lens*h/w,lens])
  drawSpray(eye,front,right,up,[lens*h/w,lens])
+ if(!inBowl&&Y<9&&Z<98&&abs(X)<42){
+  g.useProgram(main);g.bindVertexArray(land);g.uniform1i(loc('pass'),0)
+  g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false)
+  const start=scene.groups[scene.groups.length-1][2]
+  g.drawElements(g.TRIANGLES,scene.idx.length-start,g.UNSIGNED_INT,start*4)
+  g.depthMask(true);g.disable(g.BLEND)
+ }
  hud()
 }
 try{initSprayGraphics()}catch(error){

@@ -66,5 +66,10 @@ vec3 daylight(Material m,vec3 v,float shade,float dist){
  float density=.00108+.00091*exp(-max(0.,P.y+eye.y)*.13);
  float haze=1.-exp(-dist*density);
  float glow=pow(max(0.,dot(-v,sun)),6.);
- return grade(mix(light,vec3(.64,.71,.8)+glow*vec3(.53,.34,.16),haze));
+ vec3 result=grade(mix(light,vec3(.64,.71,.8)+glow*vec3(.53,.34,.16),haze));
+ if(K==-10.||K==-11.||K==4.||K==1.||K==2.||K==-3.||K==-4.||K==-6.){
+  vec3 tone=clamp(result,0.,1.);
+  result+=tone*(1.-tone)*(.115+.43*(tone-.45));
+ }
+ return result;
 }

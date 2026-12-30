@@ -39,21 +39,21 @@ with sync_playwright() as pw:
       }
     }''')
     rides=js('''()=>lifts.flatMap(s=>[-1,1].map(side=>{
-     place(side<0?s:upperSectors[s.id],5+.8*side,side<0?52.8:52.2)
+     place(s,5+.8*side,side<0?52.94:68.06);Y=cameraY=side<0?3.63:21.33;sectors=side<0?lowerSectors:upperSectors
      let [x,,z]=s.point(5+.8*side,side<0?53.05:67.95)
      yaw=Math.atan2(x-X,z-Z)
      keys={KeyW:1};advance(10);keys={}
      let samples=0
-     for(let i=0;i<700;i++){
+     for(let i=0;i<2200;i++){
       const before=liftAt(X,Z),h=Y
       tick(.016)
       if(!before)continue
       samples++
       const r=s.coords(X,Z)[1]
-      if(abs(r-before.r-before.dir*liftSpeed*.016)>1e-6||abs(Y-liftHeight(r))>.001||
+      if(abs(r-before.r-before.dir*liftSpeed*.016*15/s.run)>1e-6||abs(Y-liftHeight(r))>.001||
          !ground||abs(h-Y)>.032)throw Error('Travel '+s.number+' at '+r)
      }
-     if(samples<590)throw Error('Incomplete ride')
+     if(samples<1500)throw Error('Incomplete ride')
      return [s.number,side,Y,s.coords(X,Z)[1]]
     }))''')
     print(rides,flush=True)

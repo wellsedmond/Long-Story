@@ -142,9 +142,9 @@ for(let s of [-1,1]){
  box(orange,s*2.08,3.6,83.63,.18,3.25,.25)
 }
 
-for(const [x,w] of [[-7.38,21.24],[12.38,11.24]])box(0xfffaf0,x,8.52,90,w,.4,22,1)
-box(0xfffaf0,5,8.52,96,3.52,.4,10,1)
-box(0xfffaf0,5,8.52,80,3.52,.4,2,1)
+box(0xfffaf0,0,8.52,93.25,36,.4,18.5,1)
+for(let x=-18;x<=18;x+=3)box(steel,x,8.43,81.5,.09,.16,5)
+for(let z of [79,81.5,84])box(silver,0,8.42,z,36,.18,.11)
 box(glass,0,6.78,84,4,1.8,.28)
 box(orange,0,6.7,83.82,4.36,.15,.46)
 for(let i=0;i<6;i++)box(white,-2.25,8.42,85+i*2,10.5,.1,.25)
@@ -458,7 +458,10 @@ const P=(a,r,y)=>[sin(a)*(r+(upper?16:0))*1.22,y+(upper?upperRise:0),144-cos(a)*
 for(let i=0;i<256;i++){
  const a=T*(i-.5)/256,b=a+T/256,m=(a+b)/2
  const opening=sectors.find(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle)))<.085)
- const shaft=lifts.find(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle))*(upper?66:55)*(s.id%4?1:1.22)-5)<4)
+ const shaft=lifts.find(s=>{
+  const [x,,z]=P(m,53,0),[u,r]=s.coords(x,z)
+  return abs(u-5)<7.5&&r>50&&r<71
+ })
  const entrance=!upper&&abs(Math.atan2(sin(m),cos(m)))<.143
  const panel=(c,r,h,R,H,cut,entry=false)=>{
   const quad=[P(a,r,h),P(b,r,h),P(b,R,H),P(a,R,H)]
@@ -480,13 +483,14 @@ for(let i=0;i<256;i++){
  if(!entrance){
   mode=41;panel(0xf5f2ea,56.7,3.63,56.7,4.52,!upper);panel(0xf5f2ea,56.7,7.28,56.7,roof,!upper)
   mode=42
-  if(!shaft||upper){
+  const [wx,,wz]=P(m,56.67,0)
+  if(upper||!liftAt(wx,wz,1.1)){
    for(const height of [4.54,7.24])beam(0x6d7f89,P(a,56.67,height),P(b,56.67,height),.09)
    if(i%2===0)beam(0x536571,P(a,56.67,4.56),P(a,56.67,7.24),.12)
   }
   mode=45;panel(0xb7d2dc,56.71,4.52,56.71,7.28,!upper)
  }
- if(i%2===0){mode=8;beam(0xfff8ea,P(m,50.7,roof-.08),P(m,shaft&&!upper?52:55.6,roof-.08),.065)}
+ if(i%2===0&&(!shaft||upper)){mode=8;beam(0xfff8ea,P(m,50.7,roof-.08),P(m,shaft&&!upper?52:55.6,roof-.08),.065)}
 }
 }
 liftGeometry(face,beam,k=>mode=k)
@@ -515,7 +519,7 @@ for(const s of [...lower,...upperDeck]){
  for(let j=1;j<stops.length;j++){
   const a=stops[j-1],b=stops[j],l=j===1?1.26:s.half,r=j===1?1.26:s.half
   const w=j===2?1.26:l
-  mode=40;face(0xc9c6be,p(-w,a,3.63),p(-r,b,3.63),p(r,b,3.63),p(w,a,3.63))
+  mode=40;face(0xc9c6be,p(-w,a,3.644),p(-r,b,3.644),p(r,b,3.644),p(w,a,3.644))
   mode=41
   for(const k of [-1,1])face(0xf4f0e7,p(k*w,a,3.63),p(k*r,b,3.63),p(k*r,b,6.71),p(k*w,a,6.71))
   face(0xf4f0e7,p(-w,a,6.71),p(w,a,6.71),p(r,b,6.71),p(-r,b,6.71))
@@ -1129,6 +1133,7 @@ if(instanced){
  for(let i=0;i<260;i++){
   const a=gallery(i,46.21),b=gallery(i+1,46.21)
   const c=gallery(i+1,44.1),d=gallery(i,44.1)
+  for(const p of [a,b,c,d])p[1]+=.025
   face(0x666d77,a,b,c,d)
   registerFloor(a,b,c);registerFloor(a,c,d)
   const top=p=>add(p,[0,1.04,0])
@@ -1496,10 +1501,17 @@ for(let s of [-1,1]){
 box(silver,0,2.4,129.89,1.96,.045,.04)
 for(let s of [-1,1]){
  group(s===1?"Door_R":"Door_L");mode=s*5
- box(0x346481,s,3.6,84,2,3.1,.19)
+
  for(let j of [-.9,.9])box(steel,s+j,3.6,83.87,.09,3.1,.09)
  box(orange,s*.34,4.58,83.79,.075,.85,.1)
  box(white,s,5.2,83.86,1.87,.045,.04)
+}
+group("EntryGlass")
+mode=-20
+face(glass,[-18,8.55,79],[18,8.55,79],[18,8.55,84],[-18,8.55,84])
+for(const s of [-1,1]){
+ mode=s*19
+ face(glass,[s-1,3.6,84],[s+1,3.6,84],[s+1,6.7,84],[s-1,6.7,84])
 }
 return {v:new Float32Array(v),idx:new Uint32Array(idx),seatGroups,bounds,doorStart,groups}
 }

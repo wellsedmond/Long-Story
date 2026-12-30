@@ -121,8 +121,8 @@ with sync_playwright() as pw:
             js("""([i,side])=>{
               reset(3);entered=true;crowdEnabled=false
               sectors=side<0?lowerSectors:upperSectors
-              const s=sectors[2*i]
-              ;[X,Y,Z]=s.point(5+.8*side,side<0?52.8:52.2)
+              const s=lifts[i]
+              ;[X,Y,Z]=s.point(5+.8*side,side<0?52.94:68.06);Y=cameraY=side<0?3.63:21.33
               yaw=heading=(side<0?PI:0)-s.angle
               mobile.update()
             }""",[i,side])
@@ -130,7 +130,7 @@ with sync_playwright() as pw:
             js('advance(12)')
             send('End')
             assert js('!!liftAt(X,Z) && !mobile.pace'),(i,side)
-            js('advance(1080)')
+            js('advance(3600)')
             assert js('ground&&!liftAt(X,Z)') and abs(js('Y')-(21.33 if side<0 else 3.63))<.01
     print('PASS: all eight escalators using touch input')
     assert not errors,errors

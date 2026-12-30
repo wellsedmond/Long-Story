@@ -20,12 +20,12 @@ Material finish(vec3 C,vec3 n,float dist){
  bool bark=K==-4.;
  bool rubber=K==-8.||K==36.||K==37.;
  if(K==-10.){
-  float var=C.z*.75+.19;
-  m.rgb=vec3(.39,.486,.198)*var;
+  float var=C.z*.89+.15;
+  m.rgb=vec3(.395,.55,.185)*var;
   m.rgb+=.038*(1.-smoothstep(.0,.06,abs(C.x-.5)));
   return m;
  }
- if(K==4.||K==-11.){m.rgb=C*vec3(.77,.82,.78)+vec3(.03,.02,.055);return m;}
+ if(K==4.||K==-11.){m.rgb=C*vec3(.8,.93,.76)+vec3(.03,.02,.055);return m;}
  if(K==3.||K==-9.||K==7.||K==45.||K==91.){m.rough=.17;return m;}
  if(metal){m.rough=.35;m.metallic=.67;}
  if(!mapped||dist>64.)return m;
@@ -70,8 +70,13 @@ Material finish(vec3 C,vec3 n,float dist){
   strength=.32;
  }else if(rubber)m.rgb*=.72+1.01*l;
  else{
-  m.rgb*=1.+(l-.43)*(K==-6.?.76:.36)+.06*large;
+  m.rgb*=1.+(l-.43)*(K==-6.?1.08:(K==41.||K==40.?.54:.36))+.06*large;
   strength=.38;
+ }
+ // Increase local texture contrast before highlight compression.
+ if(ground||path||wood||bark||K==-6.||K==40.||K==41.){
+  m.rgb=max(vec3(.015),m.rgb*(1.055+.23*(l-.42)));
+  strength*=1.14;
  }
  if(!metal)m.rough=clamp(d.b,.28,.97);
  m.rgb=mix(C,m.rgb,f);

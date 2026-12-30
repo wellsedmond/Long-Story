@@ -18,7 +18,7 @@ const arena=fs.readFileSync('v15.js','utf8')
 let src=arena+'\n'+fs.readFileSync('people-data.js','utf8')+fs.readFileSync('food.js','utf8')+'\n'+fs.readFileSync('geo.js','utf8').replaceAll('DRAGON_ROWS',fs.readFileSync('logo.json','utf8'));
 // Four angular midpoints on the elliptical concourse. Both clients use the same poses.
 const merchSites=Array.from({length:4},(_,i)=>{
- const a=i*Math.PI/2+Math.PI/4-.148
+ const a=i*Math.PI/2+Math.PI/4-.54
  const nx=Math.sin(a)/1.22,nz=-Math.cos(a),r=Math.hypot(nx,nz)
  // Fit both rear corners to the inside of the window frames (56.67 m,
  // 6 cm half-post plus a small allowance for the polygonal wall).

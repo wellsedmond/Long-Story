@@ -28,8 +28,18 @@ function foyerLayout(upper=false){
  })
 }
 function sectorCoords(s,x,z){return s.coords(x,z)}
-const lifts=foyerLayout().filter(s=>s.id%2===0)
-const liftSpeed=1.5, liftSteps=80, hallClearance=4.8, liftSide=1.76
+// One sixteenth of a turn clockwise. Local r=53..68 is the common
+// animation parameter, converted to metres along the tangent for physics.
+const lifts=Array.from({length:4},(_,i)=>{
+ const a=i*Math.PI/2+Math.PI/8, x=54.5*1.22*Math.sin(a),z=144-54.5*Math.cos(a)
+ const dx=1.22*Math.cos(a),dz=Math.sin(a),length=Math.hypot(dx,dz)
+ const tx=dx/length,tz=dz/length,run=Math.sqrt(67.6**2-54.5**2)*length
+ const point=(u,r,y=3.63)=>[x+tx*run*(r-53)/15+tz*(u-5),y,z+tz*run*(r-53)/15-tx*(u-5)]
+ const coords=(X,Z)=>[5+(X-x)*tz-(Z-z)*tx,53+15*((X-x)*tx+(Z-z)*tz)/run]
+ return {id:i*2,number:portalNumbers[i*2]-1,angle:Math.atan2(tx,-tz),point,coords,run,tx,tz,x,z}
+})
+const liftSpeed=1.5, liftSteps=144, hallClearance=4.8, liftSide=1.76
+const liftFrames=new Float32Array(lifts.flatMap(s=>[s.x,s.z,s.tx*s.run,s.tz*s.run]))
 // Quadratic easing over the first and last 8% gives level landings.
 function liftHeight(r){
  const t=Math.max(0,Math.min(1,(r-53)/15)),q=Math.min(t,1-t)
@@ -43,13 +53,13 @@ function liftAt(x,z,pad=0){
    return {s,r,d,dir:d<0?1:-1,y:liftHeight(r)}
  }
 }
-// Clip each annular panel exactly at the three edges of the shaft opening.
+// Clip each annular panel exactly at the four edges of the shaft opening.
 // Both floors share the same world coordinates as the escalator side walls.
 function cutShaft(points,s,upper,emit){
  if(!s){emit(points);return}
  const local=p=>s.coords(p[0],p[2])
  subtractOpening(points,[p=>local(p)[0]-5+liftSide,p=>5+liftSide-local(p)[0],
-                       p=>upper?68-local(p)[1]:local(p)[1]-53],emit)
+                       p=>68-local(p)[1],p=>local(p)[1]-53],emit)
 }
 function subtractOpening(points,planes,emit){
  for(const distance of planes){
@@ -78,6 +88,9 @@ function liftGeometry(face,beam,set){
    face(0xe4e1dc,p(wall,0,-.22),p(wall,1,-upperRise-.22),
         p(wall,1,hallClearance+.2),p(wall,0,upperRise+hallClearance+.2))
   }
+  // Blind ends facing the bypass lanes on the opposite floor.
+  face(0xe4e1dc,p(-liftSide,0,upperRise),p(liftSide,0,upperRise),p(liftSide,0,upperRise+hallClearance),p(-liftSide,0,upperRise+hallClearance))
+  face(0xe4e1dc,p(-liftSide,1,-upperRise),p(liftSide,1,-upperRise),p(liftSide,1,hallClearance-upperRise),p(-liftSide,1,hallClearance-upperRise))
   for(let i=1;i<cuts.length;i++){
    const a=cuts[i-1],b=cuts[i]
    set(41)
@@ -163,6 +176,38 @@ function gallery(i,depth){
 }
 function importBowl(v,idx,seatGroups){
  const [parts,seats]=V15_META
+ const mouths=[...foyerLayout(),...foyerLayout(true)]
+ function clipPassage(a,b,c,color){
+  const low=Math.min(a[1],b[1],c[1]),high=Math.max(a[1],b[1],c[1])
+  for(const s of mouths){
+   if(high<s.height(50)-.02||low>s.height(s.mouth)+3.12)continue
+   const local=p=>s.coords(p[0],p[2])
+   const corners=[local(a),local(b),local(c)]
+   if(corners.every(q=>q[0]>2.7)||corners.every(q=>q[0]<-2.7)||
+      corners.every(q=>q[1]<s.mouth-.01)||corners.every(q=>q[1]>49.5))continue
+   let polys=[[a,b,c]]
+   for(const [lo,hi] of [[s.mouth,s.recess],[s.recess,s.landing],[s.landing,49.5]]){
+    const L=s.point(0,lo),H=s.point(0,hi)
+    const span=p=>(local(p)[1]-lo)/(hi-lo)
+    const side=p=>(p[0]-L[0]-(H[0]-L[0])*span(p))*Math.cos(s.angle)+(p[2]-L[2]-(H[2]-L[2])*span(p))*Math.sin(s.angle)
+    const w=p=>portalWidth(s,lo)+(portalWidth(s,hi)-portalWidth(s,lo))*span(p)+.015
+    const base=p=>L[1]+(H[1]-L[1])*span(p)
+    const planes=[p=>span(p)+.0001,p=>1.0001-span(p),p=>w(p)-side(p),p=>w(p)+side(p),p=>p[1]-base(p)+.012,p=>base(p)+3.094-p[1]]
+    const out=[]
+    for(const poly of polys)subtractOpening(poly,planes,q=>out.push(q))
+    polys=out
+   }
+   const u=b.map((x,i)=>x-a[i]),w=c.map((x,i)=>x-a[i])
+   const N=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]],normal=N.map(x=>x/(Math.hypot(...N)||1))
+   for(const poly of polys){
+    const j=v.length/10
+    for(const p of poly)v.push(...p,...normal,...color,9)
+    for(let k=2;k<poly.length;k++)idx.push(j,j+k-1,j+k)
+   }
+   return true
+  }
+  return false
+ }
  const data=Uint8Array.from(atob('V15_DATA'),c=>c.charCodeAt(0)).buffer
  let pos=0
  for(const [name,n,k] of parts){
@@ -173,6 +218,7 @@ function importBowl(v,idx,seatGroups){
   const points=[]
   for(let i=0;i<n;i++){
    const p=[xyz[3*i]/100,xyz[3*i+2]/100,144+xyz[3*i+1]/100]
+   if(name.endsWith("_aisle")||name.endsWith("_stair"))p[1]+=.012
    // Leave a walkable lane behind the team benches. Pull the front barrier
    // back to the next row while retaining the two sides of the central aisle.
    if(rail&&name.startsWith('LS_L1_')&&Math.abs(p[0])<17.15&&p[2]>126.9&&p[2]<128)
@@ -186,6 +232,7 @@ function importBowl(v,idx,seatGroups){
     addRail(a,b);addRail(b,c);addRail(c,a)
    }
    if(!rail&&!led&&name.startsWith('LS_L'))registerFloor(a,b,c)
+   if(!rail&&!led&&clipPassage(a,b,c,color))continue
    idx.push(start+ia,start+ib,start+ic)
    const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],u=c[0]-a[0],w=c[1]-a[1],t=c[2]-a[2]
    for(const j of [ia,ib,ic]){

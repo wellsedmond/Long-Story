@@ -39,7 +39,7 @@ function program(v,f){
 }
 const light=`vec3 sun=normalize(vec3(-.83,.77,.41));vec3 shadowPos(vec3 a){vec3 q=a-vec3(0,7,33);vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,q)/88.,dot(cross(r,sun),q)/88.,-dot(sun,q)/185.);}vec3 localPos(vec3 p){vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,p)/3.,dot(cross(r,sun),p)/3.,-dot(sun,p)/6.);}`
 let vs=`layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 col;layout(location=3) in float kind;layout(location=4) in vec4 ids;layout(location=5) in vec4 weights;
-uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,liftPhase,iceSlide,home,away;uniform vec4 bays;uniform vec2 printDirection;uniform vec4 cabinetPose;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[32];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
+uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,liftPhase,iceSlide,home,away;uniform vec4 liftFrames[4];uniform vec4 bays;uniform vec2 printDirection;uniform vec4 cabinetPose;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[32];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
 out vec3 P,N,baseColor,restP;flat out float K;
 `+light+`
 vec3 skin(vec4 v){
@@ -89,15 +89,13 @@ void main(){
    K=540.;
   }
  }else if(kind>=92.&&kind<100.){
- float id=kind-92.,a=floor(id*.5)*1.57079633;
- // Project onto the local flight. Shared tread/riser vertices use the same phase.
- vec2 axis=vec2(sin(a),-cos(a));
- vec2 run=axis*vec2(1.22,1.);
- float r=dot((p.xz-vec2(0.,144.))/vec2(1.22,1.),axis);
- float phase=fract(liftPhase*(mod(id,2.)<.5?1.:-1.));
- float edge=round((r-53.)*80./15.);
- P.xz+=run*(53.+15.*clamp((edge+phase)/80.,0.,1.)-r);
- float t=clamp((floor((p.y-3.63)*80./17.7)+.5+phase)/80.,0.,1.);
+ float id=kind-92.;
+ vec4 frame=liftFrames[int(id*.5)];
+ float r=dot(p.xz-frame.xy,frame.zw)/dot(frame.zw,frame.zw);
+ float phase=fract(liftPhase/length(frame.zw)*(mod(id,2.)<.5?1.:-1.));
+ float edge=round(r*144.);
+ P.xz+=frame.zw*(clamp((edge+phase)/144.,0.,1.)-r);
+ float t=clamp((floor((p.y-3.63)*144./17.7)+.5+phase)/144.,0.,1.);
  float q=min(t,1.-t);
  float h=(q<.08?q*q/.16:q-.04)/.92;
  P.y=3.63+17.7*(t<.5?h:1.-h);K=42.;
@@ -119,6 +117,7 @@ void main(){
  mat2 rot=mat2(hinge.z,hinge.w,-hinge.w,hinge.z);
  P.xz=hinge.xy+rot*(P.xz-hinge.xy);N.xz=rot*N.xz;K=9.;
  }else if(kind==13.){P.x+=2.*home;P.z-=.18*home;}else if(kind==14.){P.x-=2.*away;P.z-=.18*away;}else if(kind==11.){P.x+=2.12*iceSlide;}
+ else if(abs(kind)==19.){P.x+=sign(kind)*gate*1.95;K=-20.;}
  else if(abs(kind)==5.){P.x+=sign(kind)*gate*1.95;K=0.;}
  if(pass==3){gl_Position=vec4(localPos(P-player),1);return;}if(pass==2){gl_Position=vec4(shadowPos(P),1);return;}
  vec3 d=P-eye;float z=dot(d,front);gl_Position=vec4(scale*vec2(dot(d,rightV),dot(d,upV)),z*1.00045-.14003,z);
@@ -143,6 +142,12 @@ void main(){
  if(K==-10.&&leafMask(baseColor.xy)<0.)discard;
  if(pass>=2){color=vec4(0.);return;}
  vec3 C=K==-1.?texture(longAtlas,baseColor.xy).rgb:baseColor;
+ if(K==-20.){
+  float edge=pow(1.-abs(dot(normalize(N),normalize(eye-P))),3.);
+  float sheen=smoothstep(.94,1.,sin(P.x*.83+P.y*1.6+P.z*.65));
+  color=vec4(mix(vec3(.48,.77,.88),vec3(.94,.99,1.),sheen),.16+.38*edge+.09*sheen);
+  return;
+ }
  if(K==49.)discard;
  if(K==500.){color=texture(kioskMap,C.xy,-.55);return;}
  if(K==540.){color=vec4(C,1.);return;}
