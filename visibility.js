@@ -47,11 +47,14 @@ const batches=(()=>{
 })()
 function visibleBatches(eye,front,right,up,lensX,lensY){
  const fx=hypot(1,lensX),fy=hypot(1,lensY),runs=[]
- const outside=Z<72&&Y<9,deep=indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)
+ const outside=Z<72&&Y<9&&!entered,deep=indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)
  const hall=inFoyer()&&!tunnelAt(sectors,X,Z,1)
+ const enclosed=entered&&!inBowl&&(Y>8||liftAt(X,Z))
  const room=locker()&&Z<115.5&&front[2]<-.7&&abs(X-15.5)<4
  for(const batch of batches){
   const {start,end,name,id,center,radius:r}=batch
+  if(enclosed&&hall&&name!=="Foyer"&&name!=="Concession"&&name!=="Crowd")continue
+  if(name==="Concession"&&(indoors()||Math.abs(center[1]-Y)>9||Math.hypot(center[0]-X,center[2]-Z)>42))continue
   if(hall&&["Bowl","Scoreboard","TeamRooms","DressingRoom","Ice"].includes(name))continue
   if(name==="Arena"&&(indoors()||inFoyer()))continue
   if(deep&&start<insideStart||outside&&start>=insideStart&&start<insideEnd)continue

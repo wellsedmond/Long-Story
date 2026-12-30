@@ -142,10 +142,12 @@ for(let s of [-1,1]){
  box(orange,s*2.08,3.6,83.63,.18,3.25,.25)
 }
 
-box(0xfffaf0,0,8.52,90,36,.4,22,1)
+for(const [x,w] of [[-7.38,21.24],[12.38,11.24]])box(0xfffaf0,x,8.52,90,w,.4,22,1)
+box(0xfffaf0,5,8.52,96,3.52,.4,10,1)
+box(0xfffaf0,5,8.52,80,3.52,.4,2,1)
 box(glass,0,6.78,84,4,1.8,.28)
 box(orange,0,6.7,83.82,4.36,.15,.46)
-for(let i=0;i<6;i++)box(white,0,8.42,85+i*2,15,.1,.25)
+for(let i=0;i<6;i++)box(white,-2.25,8.42,85+i*2,10.5,.1,.25)
 
 let P=(a,r,y)=>[sin(a)*r*1.22,y,144-cos(a)*r],roof=a=>32.5+2.35*cos(3*a)+.8*cos(5*a)
 group("Arena");let facade=v.length;for(let i=0;i<144;i++){
@@ -426,7 +428,7 @@ if(instanced){
 group("TicketHall")
 let red=0xd82331,ink=0x101827,ivory=0xfff1cc,gold=0xffb636,blue=0x1944b3,teal=0x22ffd7
 mode=41
-for(let z=86;z<95;z+=2.6){mode=8;box(white,0,8.23,z,16,.04,.12)}
+for(let z=86;z<95;z+=2.6){mode=8;box(white,-2.5,8.23,z,11,.04,.12)}
 mode=9
 // Stroke lettering and dragon on the video cube and ice
 const font={S:'60600104061356563403000060',H:'0008 6008 0464',A:'003860 1454',N:'00086068',G:'6868080000606434',I:'0868 3830 0060',D:'00084866624000',R:'00085867655404 2460',O:'101007185867615010',T:'0868 3830',E:'68080060 0454',X:'0860 0068',B:'00085867655404045463516000',K:'0008 680460',C:'68180801005060',L:'080060',P:'00085867655404',U:'080010506168',V:'083068',M:'0008356860','1':'163830 1050','0':'0008686000','2':'086864040060',F:'000868 0454'}
@@ -455,28 +457,39 @@ const sectors=upper?upperDeck:lower
 const P=(a,r,y)=>[sin(a)*(r+(upper?16:0))*1.22,y+(upper?upperRise:0),144-cos(a)*(r+(upper?16:0))]
 for(let i=0;i<256;i++){
  const a=T*(i-.5)/256,b=a+T/256,m=(a+b)/2
- const opening=sectors.some(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle)))<.038)
- const shaft=sectors.some(s=>s.id%2===0&&abs(Math.atan2(sin(m-s.angle),cos(m-s.angle))*(upper?66:55)*(s.id%4?1:1.22)-5)<2.6)
+ const opening=sectors.find(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle)))<.085)
+ const shaft=lifts.find(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle))*(upper?66:55)*(s.id%4?1:1.22)-5)<4)
  const entrance=!upper&&abs(Math.atan2(sin(m),cos(m)))<.143
- const surface=(c,r,h,R,H)=>face(c,P(a,r,h),P(b,r,h),P(b,R,H),P(a,R,H))
- mode=40;surface(0xd0cdc6,shaft&&upper?52:49.5,3.63,56.7,3.63)
- mode=41;surface(0xf1eee6,49.5,7.67,shaft&&!upper?52:56.7,7.67)
- if(!opening&&!(upper&&shaft)){
-  surface(0xf1eee8,49.5,3.63,49.5,7.67)
-  mode=42;surface(0x807d75,49.49,3.64,49.49,3.76)
+ const panel=(c,r,h,R,H,cut,entry=false)=>{
+  const quad=[P(a,r,h),P(b,r,h),P(b,R,H),P(a,R,H)]
+  const emit=poly=>{
+   for(let j=2;j<poly.length;j++)face(c,poly[0],poly[j-1],poly[j])
+  }
+  cutShaft(quad,cut&&shaft,upper,poly=>{
+   if(!entry||!opening)return emit(poly)
+   const u=p=>opening.coords(p[0],p[2])[0]
+   subtractOpening(poly,[p=>u(p)+opening.half,p=>opening.half-u(p),
+    p=>6.74+(upper?upperRise:0)-p[1]],emit)
+  })
  }
- if(!entrance&&(upper||!shaft)){
-  mode=41;surface(0xf5f2ea,56.7,3.63,56.7,4.52);surface(0xf5f2ea,56.7,7.28,56.7,7.67)
+ const roof=3.63+hallClearance
+ mode=40;panel(0xd0cdc6,49.5,3.63,56.7,3.63,upper)
+ mode=41;panel(0xf1eee6,49.5,roof,56.7,roof,!upper)
+ panel(0xf1eee8,49.5,3.63,49.5,roof,upper,true)
+ mode=42;panel(0x807d75,49.49,3.64,49.49,3.76,upper,true)
+ if(!entrance){
+  mode=41;panel(0xf5f2ea,56.7,3.63,56.7,4.52,!upper);panel(0xf5f2ea,56.7,7.28,56.7,roof,!upper)
   mode=42
-  for(const height of [4.54,7.24])beam(0x6d7f89,P(a,56.67,height),P(b,56.67,height),.09)
-  if(i%2===0)beam(0x536571,P(a,56.67,4.56),P(a,56.67,7.24),.12)
-  mode=45;surface(0xb7d2dc,56.71,4.56,56.71,7.23)
+  if(!shaft||upper){
+   for(const height of [4.54,7.24])beam(0x6d7f89,P(a,56.67,height),P(b,56.67,height),.09)
+   if(i%2===0)beam(0x536571,P(a,56.67,4.56),P(a,56.67,7.24),.12)
+  }
+  mode=45;panel(0xb7d2dc,56.71,4.52,56.71,7.28,!upper)
  }
- mode=41;surface(0xfffaf0,49.46,7.25,49.46,7.67)
- if(i%2===0){mode=8;beam(0xfff8ea,P(m,50.7,7.61),P(m,55.6,7.61),.065)}
+ if(i%2===0){mode=8;beam(0xfff8ea,P(m,50.7,roof-.08),P(m,shaft&&!upper?52:55.6,roof-.08),.065)}
 }
 }
-liftGeometry(face,beam,cube,k=>mode=k)
+liftGeometry(face,beam,k=>mode=k)
 const counterFood=Object.fromEntries(['hotdog','burger','drink'].map(kind=>[kind,makeFood(kind)]))
 function placeFood(kind,origin,angle){
  const {vertices,faces}=counterFood[kind],first=v.length/10,c=cos(angle),s=sin(angle)
@@ -494,7 +507,7 @@ for(const s of [...lower,...upperDeck]){
   face(white,p(u-flip*w/2,r,y+h/2),p(u+flip*w/2,r,y+h/2),p(u+flip*w/2,r,y-h/2),p(u-flip*w/2,r,y-h/2))
   for(let i=0;i<4;i++){
    v[start+i*10+6]=((id%4)*512+(i===0||i===3?1:511))/2048
-   v[start+i*10+7]=(Math.floor(id/4)*112+(i<2?1:111))/1344
+   v[start+i*10+7]=(Math.floor(id/4)*84+(i<2?1:83))/1344
   }
   mode=priorMode
  }
@@ -517,13 +530,13 @@ for(const s of [...lower,...upperDeck]){
  mode=42;solid(0x35485d,0,44.22,6.12,s.half*2,.16,.23)
  solid(0x344c61,0,s.mouth,6.63,s.half*2+.20,.17,.22)
  sign(s.upper?40+s.id:s.id,0,49.65,7.10,2.52,.47)
- if(!s.upper)sign(8+s.id,-1.89,49.65,7.11,1.08,.33)
- if(!s.upper)sign(16+s.id,1.89,49.65,7.11,1.08,.33)
+ sign((s.upper?48:8)+s.id,-1.89,49.65,7.11,1.08,.33)
+ sign((s.upper?56:16)+s.id,1.89,49.65,7.11,1.08,.33)
  sign(s.upper?40+s.id:24+s.id,0,s.mouth-.13,6.70,2.05,.23,-1)
  for(let r=s.mouth+.75;r<49;r+=2.35){mode=8;solid(0xfffaeb,0,r,6.674,s.half*1.52,.04,.075)}
  for(const side of [-1,1]){
   const pivot=side*(s.half-.14),w=s.half-.161,center=pivot-side*w/2
-  mode=(side<0?60:68)+s.id+(s.upper?16:0)
+  mode=(side<0?600:608)+s.id+(s.upper?16:0)
   solid(0x263e53,center,44.22,3.64,w,2.47,.12)
   solid(0x48677f,center,44.16,4.23,w-.18,1.68,.04)
   solid(0xabb7bb,side*.18,44.32,4.63,.18,.07,.07)
@@ -583,7 +596,8 @@ for(const s of [...lower,...upperDeck]){
  }
  ball(0xc39575,...p(u,r+.141,5.100),.023,.024,.026,10,7)
  ball(0x74483e,...p(u,r+.123,5.055),.030,.008,.013,10,6)
- if(!s.upper&&s.id%2===0){
+ if(s.id%2===0){
+  group("Concession")
   const center=-9.6
   const rear=56.21
   const rim=u=>53.80+.42*((u-center)/2.73)**2
@@ -698,6 +712,7 @@ for(const s of [...lower,...upperDeck]){
    mode=41;solid(0xd7cfba,u,53.97,4.803,.308,.002,.259)
    placeFood(['hotdog','burger','drink'][j],p(u,54.03,4.77),s.angle+[.34,-.16,.60][j])
   }
+  group("Foyer")
  }
 
 }

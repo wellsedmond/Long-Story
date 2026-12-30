@@ -1,20 +1,15 @@
 // One owner per control. A finger keeps its role even outside the original target.
 const mobile=(()=>{
- const axis={x:0,y:0,enabled:false}
- const stick=el('stick'),knob=el('stickKnob'),button=el('touchAction')
+ const axis={enabled:false,pace:0}
+ const movement=el('movement'),button=el('touchAction')
  const fingers=new Map()
- let stickYaw=0,looking=false,followDelay=0,panelTap=null
- // Hold the movement basis fixed during a gesture. Rotating the camera
- // must not rotate the desired heading again on every simulation step.
- function follow(dt){
-  const strength=hypot(axis.x,axis.y)
-  followDelay=max(0,followDelay-dt)
-  if(!strength)return yaw
-  if(!looking&&!followDelay&&!axis.inspect&&!climbing&&!vault&&!roll){
-   const delta=stickYaw+Math.atan2(axis.x,axis.y)-yaw
-   yaw+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-6*dt))
+ let panelTap=null
+ function updatePace(){
+  axis.pace=0
+  for(const f of fingers.values()){
+   if(f.role==='touchRun')axis.pace=2
+   else if(f.role==='touchWalk'&&!axis.pace)axis.pace=1
   }
-  return stickYaw
  }
  function fitViewport(){
   const view=window.visualViewport
@@ -31,7 +26,7 @@ const mobile=(()=>{
   look:'M2 12Q12-2 22 12 12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
  }
  function nearbyStand(){
-  return inFoyer()&&abs(Y-3.63)<.2&&merchSites.find(([x,z,nx,nz])=>{
+  return inFoyer()&&abs(Y-hallY())<.2&&displaySites().find(([x,z,nx,nz])=>{
    const depth=(x-X)*nx+(z-Z)*nz
    return depth>0&&depth<1.6&&abs((x-X)*nz-(z-Z)*nx)<1.52
   })
@@ -56,13 +51,8 @@ const mobile=(()=>{
   const f=fingers.get(id)
   if(!f)return
   fingers.delete(id)
-  if(f.role==='world'){looking=false;followDelay=.7}
   f.node.classList.remove('pressed')
-  if(f.role==='stick'){
-   axis.x=axis.y=0
-   stick.classList.remove('held')
-   knob.style.transform=''
-  }
+  updatePace()
   if(f.code)keys[f.code]=0
  }
  function clear(){
@@ -85,7 +75,7 @@ const mobile=(()=>{
   if(axis.inspect&&(!nearbyStand()||interaction))axis.inspect=false
   const modal=!!blocked()
   if(modal&&fingers.size)clear()
-  el('touchStack').hidden=stick.hidden=modal
+  el('touchStack').hidden=movement.hidden=modal
   el('touchClose').hidden=!(interaction||wheelOpen||orderMenu||mascotJournal)
   el('touchDrop').hidden=!(wheelOpen&&itemCan&&ground&&!vault&&!roll&&!climbing)
   el('touchFood').hidden=!orderMenu
@@ -98,32 +88,20 @@ const mobile=(()=>{
   if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label
  }
  function move(f,t){
-  if(f.role==='stick'){
-   const x=t.clientX-f.x,y=f.y-t.clientY,r=hypot(x,y)
-   // Double the thumb travel for the same input without changing maximum speed.
-   const sensitivity=.5
-   const strength=clamp((r*sensitivity/f.radius-.12)/.88,0,1)**1.35
-   if(strength&&!axis.x&&!axis.y){stickYaw=yaw;followDelay=0}
-   axis.x=x*strength/(r||1);axis.y=y*strength/(r||1)
-   knob.style.transform='translate('+axis.x*f.radius+'px,'+(-axis.y*f.radius)+'px)'
-  }else if(f.role==='world'){
+  if(f.role==='world'){
    yaw+=(t.clientX-f.x)*.006
    pitch=clamp(pitch+(t.clientY-f.y)*.005,locker()?-1.48:-.29,1.08)
    f.x=t.clientX;f.y=t.clientY
   }
  }
  function start(t){
-  const node=t.target.closest('#stick,#touchStack button,#world')
+  const node=t.target.closest('#movement button,#touchStack button,#world')
   if(!node||blocked()||[...fingers.values()].some(f=>f.node===node))return
   const f={node,role:node.id,x:t.clientX,y:t.clientY}
   fingers.set(t.identifier,f)
-  if(node===canvas){looking=true;return}
-  if(node===stick){
-   const b=stick.getBoundingClientRect()
-   f.x=b.left+b.width/2;f.y=b.top+b.height/2;f.radius=b.width*.31
-   stick.classList.add('held');move(f,t);return
-  }
+  if(node===canvas)return
   node.classList.add('pressed')
+  if(node.parentElement===movement){updatePace();return}
   if(node===el('touchItems'))toggleItemWheel(true)
   else if(node===button){
    const code=context()[2]
@@ -156,7 +134,7 @@ const mobile=(()=>{
     continue
    }
    if(e.type==='touchstart'){
-    if(blocked()||!t.target.closest('#world,#stick,#touchStack button'))continue
+    if(blocked()||!t.target.closest('#world,#movement button,#touchStack button'))continue
     if(e.cancelable)e.preventDefault()
     start(t)
    }else if(e.type==='touchmove'){
@@ -182,5 +160,5 @@ const mobile=(()=>{
   el('touchFood').append(choice)
  })
  resize()
- return Object.assign(axis,{update,follow})
+ return Object.assign(axis,{update})
 })()

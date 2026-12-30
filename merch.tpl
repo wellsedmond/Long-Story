@@ -1,5 +1,11 @@
 // Local axes are customer's right, height and distance out from the counter.
 const merchSites=MERCH_SITES
+// Reuse the showroom mesh and its textures upstairs, without the checkout.
+const balconyDisplays=merchSites.map(([x,z,nx,nz])=>{
+ const a=Math.atan2(nx*1.22,-nz)
+ return [x+16*1.22*Math.sin(a),z-16*Math.cos(a),nx,nz]
+})
+const displaySites=()=>upstairs()?balconyDisplays:merchSites
 // The display centre is 58 mm left of the cabinet centre.
 const shopMachines=merchSites.map(([x,z,nx,nz],i)=>{
  const m=Object.create(BP_TicketTerminal.prototype)
@@ -23,11 +29,12 @@ function paintShop(){
  g.generateMipmap(g.TEXTURE_2D);g.activeTexture(g.TEXTURE1)
 }
 function merchBlocks(x,y,z,pad){
+ y-=upstairs()?upperRise:0
  if(y>6.15+pad)return false
- return merchSites.some(([cx,cz,nx,nz])=>{
+ return displaySites().some(([cx,cz,nx,nz])=>{
   const u=(x-cx)*nz-(z-cz)*nx,d=(x-cx)*nx+(z-cz)*nz
   return abs(u)<1.518+pad&&d>-.033-pad&&d<1.65+pad||
-    abs(u-2.10)<.34+pad&&abs(d-.30)<.22+pad&&y<5.64+pad||
+    !upstairs()&&abs(u-2.10)<.34+pad&&abs(d-.30)<.22+pad&&y<5.64+pad||
     abs(u+1.727)<.308+pad&&abs(d+.1045)<.187+pad&&y<5.192+pad
  })
 }
@@ -39,25 +46,27 @@ layout(location=3) in vec3 fallback;
 uniform vec3 eye,rightV,upV,front;
 uniform vec2 scale;
 uniform vec4 site;
+uniform float displayRise;
 out vec3 localP,N,tint;
 out vec2 st;
 flat out float kind;
 void main(){
  vec2 n=site.zw;
  vec2 world=site.xy+vec2(n.y,-n.x)*p.x-n*p.z;
- vec3 d=vec3(world.x,p.y+3.635,world.y)-eye;
+ vec3 d=vec3(world.x,p.y+3.635+displayRise,world.y)-eye;
  float z=dot(d,front);
  gl_Position=vec4(scale*vec2(dot(d,rightV),dot(d,upV)),z*1.00045-.14003,z);
  localP=p;N=normalKind.xyz/127.;kind=normalKind.w;st=uv;tint=fallback;
 }`,`
 uniform sampler2D atlas,shopScreen;
-uniform float highlight;
+uniform float highlight,displayRise;
 uniform bool ready;
 in vec3 localP,N,tint;
 in vec2 st;
 flat in float kind;
 out vec4 color;
 void main(){
+ if(displayRise>0.&&localP.x>1.55)discard;
  if(kind==4.){
   vec3 art=texture(shopScreen,st).rgb;
   vec2 q=abs((st-vec2(.5,.914))*vec2(360.,640.))-vec2(142.,17.);
@@ -100,15 +109,16 @@ function prepareMerch(){
 let merchBuffers
 function drawMerch(eye,front,right,up,scale){
  if(!entered||inBowl||Y<3)return
- for(const site of merchSites){
+ for(const site of displaySites()){
   const dx=site[0]-eye[0],dz=site[1]-eye[2]
   if(dx*dx+dz*dz>32*32||dx*front[0]+dz*front[2]<-2.8)continue
-  paintShop()
+  if(!upstairs())paintShop()
   const p=merchProgram
   g.useProgram(p)
+  g.uniform1f(loc('displayRise',p),upstairs()?upperRise:0)
   g.uniform1i(loc('shopScreen',p),12)
   const a=interaction
-  g.uniform1f(loc('highlight',p),a?.m===shopMachines[merchSites.indexOf(site)]&&a.hover?(a.press>0?.34:.16):0)
+  g.uniform1f(loc('highlight',p),a&&!upstairs()&&a.m===shopMachines[merchSites.indexOf(site)]&&a.hover?(a.press>0?.34:.16):0)
   for(const [name,v] of Object.entries({eye,front,rightV:right,upV:up}))g.uniform3fv(loc(name,p),v)
   g.uniform2fv(loc('scale',p),scale);g.uniform4fv(loc('site',p),site)
   g.uniform1i(loc('atlas',p),11);g.uniform1i(loc('ready',p),merchReady)

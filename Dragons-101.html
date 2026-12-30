@@ -103,17 +103,17 @@ body.touch{overscroll-behavior:none}
  --bottom:calc(env(safe-area-inset-bottom) + clamp(18px,7vh,65px));
 }
 .touch.kiosk>#touchHUD{visibility:visible!important}
-#touchHUD button,#stick{pointer-events:auto;color:white;background:rgba(15,25,48,.85);border:2px solid #ffb000;box-shadow:0 0 12px #ff8c0099,inset 0 0 11px #ffb00055;transition:transform .1s,box-shadow .1s}
+#touchHUD button{pointer-events:auto;color:white;background:rgba(15,25,48,.85);border:2px solid #ffb000;box-shadow:0 0 12px #ff8c0099,inset 0 0 11px #ffb00055;transition:transform .1s,box-shadow .1s}
 #touchHUD button{font:600 13px system-ui;border-radius:999px;padding:10px 16px}
 #touchHUD .pressed,#touchHUD button:active{transform:scale(.92);box-shadow:0 0 18px #ff8c00,inset 0 0 16px #ffb000aa}
-#touchStack{position:absolute;left:var(--left);bottom:var(--bottom);display:flex;flex-direction:column;gap:clamp(19px,4vh,30px)}
+#touchStack{position:absolute;right:calc(env(safe-area-inset-right) + clamp(24px,6vmin,44px));bottom:var(--bottom);display:flex;flex-direction:column;gap:clamp(19px,4vh,30px)}
 #touchStack button{width:var(--size);height:var(--size);padding:17%;position:relative}
 #touchStack svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #touchStack span{position:absolute;bottom:-13px;left:50%;transform:translateX(-50%);background:#091426df;border-radius:999px;padding:3px 9px;font:500 clamp(10px,2.6vmin,13px) system-ui;white-space:nowrap;box-shadow:0 2px 6px #0005}
-#stick{position:absolute;right:calc(env(safe-area-inset-right) + 4vmin);bottom:calc(var(--bottom) + 5vh);width:clamp(100px,29vmin,162px);aspect-ratio:1;border-radius:50%}
-#stick svg{position:absolute;inset:5%;width:90%;fill:none;stroke:#ffb000;stroke-width:3}
-#stickKnob{position:absolute;inset:29%;border-radius:50%;background:linear-gradient(#e9edf4,#858c99);border:1px solid #ffffff99;box-shadow:0 5px 10px #0009;transition:transform .16s ease-out}
-#stick.held #stickKnob{transition:none}
+#movement{position:absolute;left:var(--left);bottom:var(--bottom);display:grid;gap:12px}
+#movement[hidden]{display:none}
+#touchHUD #movement button{height:clamp(48px,14vmin,72px);width:clamp(104px,30vmin,152px);font-size:clamp(14px,4vmin,19px);letter-spacing:.04em}
+#touchHUD #movement .pressed{color:#111b31;background:#ffb000}
 #touchClose{position:absolute;top:calc(12px + env(safe-area-inset-top));left:var(--left)}
 #touchFood,#touchDrop{position:absolute;left:50%;transform:translateX(-50%)}
 #touchFood{top:30%;display:grid;gap:10px}
@@ -128,7 +128,10 @@ body.touch{overscroll-behavior:none}
   <button id="touchAction"><svg viewBox="0 0 24 24"><path/></svg><span>Действие</span></button>
   <button id="touchJump"><svg viewBox="0 0 24 24"><circle cx="14" cy="4" r="2" fill="white"/><path stroke-width="2.6" d="m4 10 4-4 5 2 4 2 4-4m-8 2-3 6-1 4-5 2m6-6 6 1 2 5"/><path stroke-width="1" d="M5 22q7 2 14 0"/></svg><span>Прыжок</span></button>
  </div>
- <div id="stick" aria-label="Движение"><svg viewBox="0 0 100 100"><path d="m44 10 6-6 6 6M44 90l6 6 6-6M10 44l-6 6 6 6m80-12 6 6-6 6"/></svg><div id="stickKnob"></div></div>
+ <div id="movement" aria-label="Движение">
+  <button id="touchWalk">ИДТИ</button>
+  <button id="touchRun">БЕЖАТЬ</button>
+ </div>
  <button id="touchClose" hidden>Закрыть</button>
  <button id="touchDrop" hidden>Положить баллончик</button>
  <div id="touchFood" hidden></div>
@@ -244,33 +247,89 @@ function foyerLayout(upper=false){
 }
 function sectorCoords(s,x,z){return s.coords(x,z)}
 const lifts=foyerLayout().filter(s=>s.id%2===0)
+const liftSpeed=1.5, liftSteps=80, hallClearance=4.8, liftSide=1.76
+// Quadratic easing over the first and last 8% gives level landings.
+function liftHeight(r){
+ const t=Math.max(0,Math.min(1,(r-53)/15)),q=Math.min(t,1-t)
+ const f=(q<.08?q*q/.16:q-.04)/.92
+ return 3.63+upperRise*(t<.5?f:1-f)
+}
 function liftAt(x,z,pad=0){
  for(const s of lifts){
   const [u,r]=s.coords(x,z),d=u-5
   if(r>=53&&r<=68&&Math.abs(d)<1.6+pad)
-   return {s,r,d,dir:d<0?1:-1,y:3.63+(r-53)*upperRise/15}
+   return {s,r,d,dir:d<0?1:-1,y:liftHeight(r)}
  }
 }
-function liftGeometry(face,beam,cube,set){
- for(const s of lifts){
-  const p=(u,t,y=0)=>s.point(5+u,53+15*t,3.63+upperRise*t+y)
-  for(const u of [-1.6,0,1.6]){
-   set(42)
-   face(0x485569,p(u,0,-.3),p(u,1,-.3),p(u,1,.95),p(u,0,.95))
-   beam(0x18263a,p(u,0,.96),p(u,1,.96),.11)
-   set(8);beam(0xffcd59,p(u,0,.81),p(u,1,.81),.035)
+// Clip each annular panel exactly at the three edges of the shaft opening.
+// Both floors share the same world coordinates as the escalator side walls.
+function cutShaft(points,s,upper,emit){
+ if(!s){emit(points);return}
+ const local=p=>s.coords(p[0],p[2])
+ subtractOpening(points,[p=>local(p)[0]-5+liftSide,p=>5+liftSide-local(p)[0],
+                       p=>upper?68-local(p)[1]:local(p)[1]-53],emit)
+}
+function subtractOpening(points,planes,emit){
+ for(const distance of planes){
+  const inside=[],outside=[]
+  for(let i=0;i<points.length;i++){
+   const a=points[i],b=points[(i+1)%points.length],u=distance(a),v=distance(b)
+   ;(u>=0?inside:outside).push(a)
+   if((u>=0)!==(v>=0)){
+    const p=a.map((n,j)=>n+(b[j]-n)*u/(u-v))
+    inside.push(p);outside.push(p)
+   }
   }
-  // Enclose the shaft beyond the lower concourse glazing.
-  set(41)
-  for(const u of [-1.76,1.76])
-   face(0xe4e1dc,p(u,.09,-.5),p(u,.95,-.5),p(u,.95,3.8),p(u,.09,3.8))
-  face(0xf6f3eb,p(-1.76,.09,3.8),p(1.76,.09,3.8),p(1.76,.95,3.8),p(-1.76,.95,3.8))
-  set(8)
-  for(let i=1;i<10;i++)beam(0xfff5dc,p(-1.5,i/10,3.7),p(1.5,i/10,3.7),.08)
-  for(const side of [-1,1])for(let i=0;i<80;i++){
-   const t=i/80
+  if(outside.length>=3)emit(outside)
+  points=inside
+  if(points.length<3)return
+ }
+}
+function liftGeometry(face,beam,set){
+ const cuts=[0,.02,.04,.06,.08,.92,.94,.96,.98,1]
+ for(const s of lifts){
+  const p=(u,t,y=0)=>s.point(5+u,53+15*t,liftHeight(53+15*t)+y)
+  // Return walls close the gap below the flight and above its sloping soffit.
+  for(const u of [-liftSide,liftSide]){
+   set(41)
+   const wall=u*1.006
+   face(0xe4e1dc,p(wall,0,-.22),p(wall,1,-upperRise-.22),
+        p(wall,1,hallClearance+.2),p(wall,0,upperRise+hallClearance+.2))
+  }
+  for(let i=1;i<cuts.length;i++){
+   const a=cuts[i-1],b=cuts[i]
+   set(41)
+   face(0xece9df,p(-liftSide,a,hallClearance),p(liftSide,a,hallClearance),p(liftSide,b,hallClearance),p(-liftSide,b,hallClearance))
+   set(42)
+   face(0x283645,p(-liftSide,a,-.16),p(-liftSide,b,-.16),p(liftSide,b,-.16),p(liftSide,a,-.16))
+   for(const u of [-liftSide,liftSide]){
+    set(41)
+    face(0xebe8de,p(u,a,-.2),p(u,b,-.2),p(u,b,hallClearance),p(u,a,hallClearance))
+    set(42)
+    beam(0x38536b,p(u*.99,a,1.3),p(u*.99,b,1.3),.12)
+   }
+   for(const u of [-1.6,0,1.6]){
+    set(42)
+    face(0x485569,p(u,a,-.18),p(u,b,-.18),p(u,b,.95),p(u,a,.95))
+    beam(0x18263a,p(u,a,.96),p(u,b,.96),.11)
+    set(8);beam(0xffcd59,p(u,a,.81),p(u,b,.81),.035)
+   }
+  }
+  for(let i=1;i<12;i++){
+   const t=i/12
+   set(42)
+   for(const u of [-1.72,1.72])beam(0x73828b,p(u,t,1.35),p(u,t,4.76),.055)
+   set(8);beam(0xfff5dc,p(-1.68,t,4.72),p(1.68,t,4.72),.075)
+  }
+  // One extra tread at each end. The shader clips moving edges to the landings.
+  for(const side of [-1,1]){
    set(92+s.id+(side>0?1:0))
-   cube(0x667381,p(.8*side,t,-.13),[Math.cos(s.angle)*1.48,0,Math.sin(s.angle)*1.48],[0,.26,0],[1.22*Math.sin(s.angle)*.195,0,-Math.cos(s.angle)*.195])
+   for(let i=-1;i<=liftSteps;i++){
+    const l=.8*side-.795,h=.8*side+.795
+    const step=(u,j,k)=>s.point(5+u,53+15*j/liftSteps,3.63+upperRise*k/liftSteps)
+    face(0x687685,step(l,i,i+.5),step(l,i+1,i+.5),step(h,i+1,i+.5),step(h,i,i+.5))
+    face(0x354352,step(l,i,i-.5),step(l,i,i+.5),step(h,i,i+.5),step(h,i,i-.5))
+   }
   }
  }
 }
@@ -656,10 +715,12 @@ for(let s of [-1,1]){
  box(orange,s*2.08,3.6,83.63,.18,3.25,.25)
 }
 
-box(0xfffaf0,0,8.52,90,36,.4,22,1)
+for(const [x,w] of [[-7.38,21.24],[12.38,11.24]])box(0xfffaf0,x,8.52,90,w,.4,22,1)
+box(0xfffaf0,5,8.52,96,3.52,.4,10,1)
+box(0xfffaf0,5,8.52,80,3.52,.4,2,1)
 box(glass,0,6.78,84,4,1.8,.28)
 box(orange,0,6.7,83.82,4.36,.15,.46)
-for(let i=0;i<6;i++)box(white,0,8.42,85+i*2,15,.1,.25)
+for(let i=0;i<6;i++)box(white,-2.25,8.42,85+i*2,10.5,.1,.25)
 
 let P=(a,r,y)=>[sin(a)*r*1.22,y,144-cos(a)*r],roof=a=>32.5+2.35*cos(3*a)+.8*cos(5*a)
 group("Arena");let facade=v.length;for(let i=0;i<144;i++){
@@ -940,7 +1001,7 @@ if(instanced){
 group("TicketHall")
 let red=0xd82331,ink=0x101827,ivory=0xfff1cc,gold=0xffb636,blue=0x1944b3,teal=0x22ffd7
 mode=41
-for(let z=86;z<95;z+=2.6){mode=8;box(white,0,8.23,z,16,.04,.12)}
+for(let z=86;z<95;z+=2.6){mode=8;box(white,-2.5,8.23,z,11,.04,.12)}
 mode=9
 // Stroke lettering and dragon on the video cube and ice
 const font={S:'60600104061356563403000060',H:'0008 6008 0464',A:'003860 1454',N:'00086068',G:'6868080000606434',I:'0868 3830 0060',D:'00084866624000',R:'00085867655404 2460',O:'101007185867615010',T:'0868 3830',E:'68080060 0454',X:'0860 0068',B:'00085867655404045463516000',K:'0008 680460',C:'68180801005060',L:'080060',P:'00085867655404',U:'080010506168',V:'083068',M:'0008356860','1':'163830 1050','0':'0008686000','2':'086864040060',F:'000868 0454'}
@@ -969,28 +1030,39 @@ const sectors=upper?upperDeck:lower
 const P=(a,r,y)=>[sin(a)*(r+(upper?16:0))*1.22,y+(upper?upperRise:0),144-cos(a)*(r+(upper?16:0))]
 for(let i=0;i<256;i++){
  const a=T*(i-.5)/256,b=a+T/256,m=(a+b)/2
- const opening=sectors.some(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle)))<.038)
- const shaft=sectors.some(s=>s.id%2===0&&abs(Math.atan2(sin(m-s.angle),cos(m-s.angle))*(upper?66:55)*(s.id%4?1:1.22)-5)<2.6)
+ const opening=sectors.find(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle)))<.085)
+ const shaft=lifts.find(s=>abs(Math.atan2(sin(m-s.angle),cos(m-s.angle))*(upper?66:55)*(s.id%4?1:1.22)-5)<4)
  const entrance=!upper&&abs(Math.atan2(sin(m),cos(m)))<.143
- const surface=(c,r,h,R,H)=>face(c,P(a,r,h),P(b,r,h),P(b,R,H),P(a,R,H))
- mode=40;surface(0xd0cdc6,shaft&&upper?52:49.5,3.63,56.7,3.63)
- mode=41;surface(0xf1eee6,49.5,7.67,shaft&&!upper?52:56.7,7.67)
- if(!opening&&!(upper&&shaft)){
-  surface(0xf1eee8,49.5,3.63,49.5,7.67)
-  mode=42;surface(0x807d75,49.49,3.64,49.49,3.76)
+ const panel=(c,r,h,R,H,cut,entry=false)=>{
+  const quad=[P(a,r,h),P(b,r,h),P(b,R,H),P(a,R,H)]
+  const emit=poly=>{
+   for(let j=2;j<poly.length;j++)face(c,poly[0],poly[j-1],poly[j])
+  }
+  cutShaft(quad,cut&&shaft,upper,poly=>{
+   if(!entry||!opening)return emit(poly)
+   const u=p=>opening.coords(p[0],p[2])[0]
+   subtractOpening(poly,[p=>u(p)+opening.half,p=>opening.half-u(p),
+    p=>6.74+(upper?upperRise:0)-p[1]],emit)
+  })
  }
- if(!entrance&&(upper||!shaft)){
-  mode=41;surface(0xf5f2ea,56.7,3.63,56.7,4.52);surface(0xf5f2ea,56.7,7.28,56.7,7.67)
+ const roof=3.63+hallClearance
+ mode=40;panel(0xd0cdc6,49.5,3.63,56.7,3.63,upper)
+ mode=41;panel(0xf1eee6,49.5,roof,56.7,roof,!upper)
+ panel(0xf1eee8,49.5,3.63,49.5,roof,upper,true)
+ mode=42;panel(0x807d75,49.49,3.64,49.49,3.76,upper,true)
+ if(!entrance){
+  mode=41;panel(0xf5f2ea,56.7,3.63,56.7,4.52,!upper);panel(0xf5f2ea,56.7,7.28,56.7,roof,!upper)
   mode=42
-  for(const height of [4.54,7.24])beam(0x6d7f89,P(a,56.67,height),P(b,56.67,height),.09)
-  if(i%2===0)beam(0x536571,P(a,56.67,4.56),P(a,56.67,7.24),.12)
-  mode=45;surface(0xb7d2dc,56.71,4.56,56.71,7.23)
+  if(!shaft||upper){
+   for(const height of [4.54,7.24])beam(0x6d7f89,P(a,56.67,height),P(b,56.67,height),.09)
+   if(i%2===0)beam(0x536571,P(a,56.67,4.56),P(a,56.67,7.24),.12)
+  }
+  mode=45;panel(0xb7d2dc,56.71,4.52,56.71,7.28,!upper)
  }
- mode=41;surface(0xfffaf0,49.46,7.25,49.46,7.67)
- if(i%2===0){mode=8;beam(0xfff8ea,P(m,50.7,7.61),P(m,55.6,7.61),.065)}
+ if(i%2===0){mode=8;beam(0xfff8ea,P(m,50.7,roof-.08),P(m,shaft&&!upper?52:55.6,roof-.08),.065)}
 }
 }
-liftGeometry(face,beam,cube,k=>mode=k)
+liftGeometry(face,beam,k=>mode=k)
 const counterFood=Object.fromEntries(['hotdog','burger','drink'].map(kind=>[kind,makeFood(kind)]))
 function placeFood(kind,origin,angle){
  const {vertices,faces}=counterFood[kind],first=v.length/10,c=cos(angle),s=sin(angle)
@@ -1008,7 +1080,7 @@ for(const s of [...lower,...upperDeck]){
   face(white,p(u-flip*w/2,r,y+h/2),p(u+flip*w/2,r,y+h/2),p(u+flip*w/2,r,y-h/2),p(u-flip*w/2,r,y-h/2))
   for(let i=0;i<4;i++){
    v[start+i*10+6]=((id%4)*512+(i===0||i===3?1:511))/2048
-   v[start+i*10+7]=(Math.floor(id/4)*112+(i<2?1:111))/1344
+   v[start+i*10+7]=(Math.floor(id/4)*84+(i<2?1:83))/1344
   }
   mode=priorMode
  }
@@ -1031,13 +1103,13 @@ for(const s of [...lower,...upperDeck]){
  mode=42;solid(0x35485d,0,44.22,6.12,s.half*2,.16,.23)
  solid(0x344c61,0,s.mouth,6.63,s.half*2+.20,.17,.22)
  sign(s.upper?40+s.id:s.id,0,49.65,7.10,2.52,.47)
- if(!s.upper)sign(8+s.id,-1.89,49.65,7.11,1.08,.33)
- if(!s.upper)sign(16+s.id,1.89,49.65,7.11,1.08,.33)
+ sign((s.upper?48:8)+s.id,-1.89,49.65,7.11,1.08,.33)
+ sign((s.upper?56:16)+s.id,1.89,49.65,7.11,1.08,.33)
  sign(s.upper?40+s.id:24+s.id,0,s.mouth-.13,6.70,2.05,.23,-1)
  for(let r=s.mouth+.75;r<49;r+=2.35){mode=8;solid(0xfffaeb,0,r,6.674,s.half*1.52,.04,.075)}
  for(const side of [-1,1]){
   const pivot=side*(s.half-.14),w=s.half-.161,center=pivot-side*w/2
-  mode=(side<0?60:68)+s.id+(s.upper?16:0)
+  mode=(side<0?600:608)+s.id+(s.upper?16:0)
   solid(0x263e53,center,44.22,3.64,w,2.47,.12)
   solid(0x48677f,center,44.16,4.23,w-.18,1.68,.04)
   solid(0xabb7bb,side*.18,44.32,4.63,.18,.07,.07)
@@ -1097,7 +1169,8 @@ for(const s of [...lower,...upperDeck]){
  }
  ball(0xc39575,...p(u,r+.141,5.100),.023,.024,.026,10,7)
  ball(0x74483e,...p(u,r+.123,5.055),.030,.008,.013,10,6)
- if(!s.upper&&s.id%2===0){
+ if(s.id%2===0){
+  group("Concession")
   const center=-9.6
   const rear=56.21
   const rim=u=>53.80+.42*((u-center)/2.73)**2
@@ -1212,6 +1285,7 @@ for(const s of [...lower,...upperDeck]){
    mode=41;solid(0xd7cfba,u,53.97,4.803,.308,.002,.259)
    placeFood(['hotdog','burger','drink'][j],p(u,54.03,4.77),s.angle+[.34,-.16,.60][j])
   }
+  group("Foyer")
  }
 
 }
@@ -2019,7 +2093,7 @@ function program(v,f){
 }
 const light=`vec3 sun=normalize(vec3(-.83,.77,.41));vec3 shadowPos(vec3 a){vec3 q=a-vec3(0,7,33);vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,q)/88.,dot(cross(r,sun),q)/88.,-dot(sun,q)/185.);}vec3 localPos(vec3 p){vec3 r=normalize(cross(sun,vec3(0,1,0)));return vec3(dot(r,p)/3.,dot(cross(r,sun),p)/3.,-dot(sun,p)/6.);}`
 let vs=`layout(location=0) in vec3 p;layout(location=1) in vec3 n;layout(location=2) in vec3 col;layout(location=3) in float kind;layout(location=4) in vec4 ids;layout(location=5) in vec4 weights;
-uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,iceSlide,home,away;uniform vec4 bays;uniform vec2 printDirection;uniform vec4 cabinetPose;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[32];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
+uniform vec3 eye,rightV,upV,front,player;uniform float head,gate,clock,liftPhase,iceSlide,home,away;uniform vec4 bays;uniform vec2 printDirection;uniform vec4 cabinetPose;uniform vec3 kioskState;uniform float scanLights[8];uniform float sectorOpen[8];uniform vec4 sectorDoorHinges[32];uniform vec4 hinges[8];uniform vec2 scale;uniform int pass;uniform vec4 bones[156];uniform vec4 npcPose[32],npcGait[32],mascotParts[5];uniform mat4 mascotLimbs[6];
 out vec3 P,N,baseColor,restP;flat out float K;
 `+light+`
 vec3 skin(vec4 v){
@@ -2050,6 +2124,10 @@ void main(){
  float a=part.w;
  mat2 rotate=mat2(cos(a),-sin(a),sin(a),cos(a));
  P.xz=rotate*P.xz+part.xz;N.xz=rotate*N.xz;P.y+=part.y;K=kind==455.?95.:88.;
+ }else if(kind>=600.&&kind<632.){
+ vec4 hinge=sectorDoorHinges[int(kind)-600];
+ mat2 rot=mat2(hinge.z,hinge.w,-hinge.w,hinge.z);
+ P.xz=hinge.xy+rot*(P.xz-hinge.xy);N.xz=rot*N.xz;K=42.;
  }else if(kind>=500.){
   if(kind>=550.){
    mat2 axes=mat2(cabinetPose.zw,cabinetPose.w,-cabinetPose.z);
@@ -2066,8 +2144,17 @@ void main(){
   }
  }else if(kind>=92.&&kind<100.){
  float id=kind-92.,a=floor(id*.5)*1.57079633;
- float stepPhase=fract(clock*8.)*(mod(id,2.)<.5?1.:-1.)/80.;
- P+=vec3(18.3*sin(a),17.7,-15.*cos(a))*stepPhase;K=42.;
+ // Project onto the local flight. Shared tread/riser vertices use the same phase.
+ vec2 axis=vec2(sin(a),-cos(a));
+ vec2 run=axis*vec2(1.22,1.);
+ float r=dot((p.xz-vec2(0.,144.))/vec2(1.22,1.),axis);
+ float phase=fract(liftPhase*(mod(id,2.)<.5?1.:-1.));
+ float edge=round((r-53.)*80./15.);
+ P.xz+=run*(53.+15.*clamp((edge+phase)/80.,0.,1.)-r);
+ float t=clamp((floor((p.y-3.63)*80./17.7)+.5+phase)/80.,0.,1.);
+ float q=min(t,1.-t);
+ float h=(q<.08?q*q/.16:q-.04)/.92;
+ P.y=3.63+17.7*(t<.5?h:1.-h);K=42.;
  }else if(kind>=100.){
  int id=int(floor((kind-100.)*.1+.001));
  vec4 actor=npcPose[id],gait=npcGait[id];
@@ -2081,10 +2168,6 @@ void main(){
  mat2 rotate=mat2(cos(yaw),-sin(yaw),sin(yaw),cos(yaw));
  P.xz=rotate*P.xz+actor.xz;N.xz=rotate*N.xz;P.y+=actor.y;
  K=gait.w>.5?93.:92.;
- }else if(kind>=60.&&kind<92.){
- vec4 hinge=sectorDoorHinges[int(kind)-60];
- mat2 rot=mat2(hinge.z,hinge.w,-hinge.w,hinge.z);
- P.xz=hinge.xy+rot*(P.xz-hinge.xy);N.xz=rot*N.xz;K=42.;
  }else if(kind>=50.&&kind<58.){float progress=sectorOpen[int(kind)-50];P.y-=progress*1.34;K=progress>=.92?49.:43.;}else if(kind>=20.&&kind<28.){
  vec4 hinge=hinges[int(kind)-20];
  mat2 rot=mat2(hinge.z,hinge.w,-hinge.w,hinge.z);
@@ -2710,11 +2793,14 @@ const batches=(()=>{
 })()
 function visibleBatches(eye,front,right,up,lensX,lensY){
  const fx=hypot(1,lensX),fy=hypot(1,lensY),runs=[]
- const outside=Z<72&&Y<9,deep=indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)
+ const outside=Z<72&&Y<9&&!entered,deep=indoors()&&(Z>106||Y>7)&&!(Z<125&&front[2]<0&&Y<7&&abs(X)<4)
  const hall=inFoyer()&&!tunnelAt(sectors,X,Z,1)
+ const enclosed=entered&&!inBowl&&(Y>8||liftAt(X,Z))
  const room=locker()&&Z<115.5&&front[2]<-.7&&abs(X-15.5)<4
  for(const batch of batches){
   const {start,end,name,id,center,radius:r}=batch
+  if(enclosed&&hall&&name!=="Foyer"&&name!=="Concession"&&name!=="Crowd")continue
+  if(name==="Concession"&&(indoors()||Math.abs(center[1]-Y)>9||Math.hypot(center[0]-X,center[2]-Z)>42))continue
   if(hall&&["Bowl","Scoreboard","TeamRooms","DressingRoom","Ice"].includes(name))continue
   if(name==="Arena"&&(indoors()||inFoyer()))continue
   if(deep&&start<insideStart||outside&&start>=insideStart&&start<insideEnd)continue
@@ -2846,17 +2932,19 @@ function requestKit(){
 
 function foyerSigns(){
  const canvas=document.createElement('canvas')
- const cellW=512,cellH=112
+ const cellW=512,cellH=84
  canvas.width=2048;canvas.height=1344
  const ctx=canvas.getContext('2d')
  ctx.textAlign='center';ctx.textBaseline='middle'
  function label(id,value,size,color,weight=700){
   const x=(id%4+.5)*cellW,y=(Math.floor(id/4)+.5)*cellH
-  ctx.font=weight+' '+size+'px "Segoe UI", Arial, sans-serif'
+  ctx.font=weight+' '+Math.round(size*.8)+'px "Segoe UI", Arial, sans-serif'
   ctx.fillStyle=color
   ctx.fillText(value,x,y,496)
  }
  for(let id=0;id<8;id++){
+  label(48+id,'← '+(400+portalNumbers[(id+7)%8]),75,'#566778',650)
+  label(56+id,(400+portalNumbers[(id+1)%8])+' →',75,'#566778',650)
   label(40+id,'СЕКТОР '+(400+portalNumbers[id]),76,'#30465b')
   label(id,'СЕКТОР '+portalNumbers[id],76,'#30465b')
   label(8+id,'← '+portalNumbers[(id+7)%8],75,'#566778',650)
@@ -3874,6 +3962,12 @@ function prepareStock(){
 }
 // Local axes are customer's right, height and distance out from the counter.
 const merchSites=[[39.85758963802266,99.72518242377063,0.5188722508502438,-0.8548517925919098],[53.94115098408105,176.8910416022663,0.7420312843958035,0.670365253408852],[-39.857589638022645,188.27481757622937,-0.5188722508502436,0.8548517925919099],[-53.94115098408103,111.10895839773367,-0.742031284395803,-0.6703652534088521]]
+// Reuse the showroom mesh and its textures upstairs, without the checkout.
+const balconyDisplays=merchSites.map(([x,z,nx,nz])=>{
+ const a=Math.atan2(nx*1.22,-nz)
+ return [x+16*1.22*Math.sin(a),z-16*Math.cos(a),nx,nz]
+})
+const displaySites=()=>upstairs()?balconyDisplays:merchSites
 // The display centre is 58 mm left of the cabinet centre.
 const shopMachines=merchSites.map(([x,z,nx,nz],i)=>{
  const m=Object.create(BP_TicketTerminal.prototype)
@@ -3897,11 +3991,12 @@ function paintShop(){
  g.generateMipmap(g.TEXTURE_2D);g.activeTexture(g.TEXTURE1)
 }
 function merchBlocks(x,y,z,pad){
+ y-=upstairs()?upperRise:0
  if(y>6.15+pad)return false
- return merchSites.some(([cx,cz,nx,nz])=>{
+ return displaySites().some(([cx,cz,nx,nz])=>{
   const u=(x-cx)*nz-(z-cz)*nx,d=(x-cx)*nx+(z-cz)*nz
   return abs(u)<1.518+pad&&d>-.033-pad&&d<1.65+pad||
-    abs(u-2.10)<.34+pad&&abs(d-.30)<.22+pad&&y<5.64+pad||
+    !upstairs()&&abs(u-2.10)<.34+pad&&abs(d-.30)<.22+pad&&y<5.64+pad||
     abs(u+1.727)<.308+pad&&abs(d+.1045)<.187+pad&&y<5.192+pad
  })
 }
@@ -3913,25 +4008,27 @@ layout(location=3) in vec3 fallback;
 uniform vec3 eye,rightV,upV,front;
 uniform vec2 scale;
 uniform vec4 site;
+uniform float displayRise;
 out vec3 localP,N,tint;
 out vec2 st;
 flat out float kind;
 void main(){
  vec2 n=site.zw;
  vec2 world=site.xy+vec2(n.y,-n.x)*p.x-n*p.z;
- vec3 d=vec3(world.x,p.y+3.635,world.y)-eye;
+ vec3 d=vec3(world.x,p.y+3.635+displayRise,world.y)-eye;
  float z=dot(d,front);
  gl_Position=vec4(scale*vec2(dot(d,rightV),dot(d,upV)),z*1.00045-.14003,z);
  localP=p;N=normalKind.xyz/127.;kind=normalKind.w;st=uv;tint=fallback;
 }`,`
 uniform sampler2D atlas,shopScreen;
-uniform float highlight;
+uniform float highlight,displayRise;
 uniform bool ready;
 in vec3 localP,N,tint;
 in vec2 st;
 flat in float kind;
 out vec4 color;
 void main(){
+ if(displayRise>0.&&localP.x>1.55)discard;
  if(kind==4.){
   vec3 art=texture(shopScreen,st).rgb;
   vec2 q=abs((st-vec2(.5,.914))*vec2(360.,640.))-vec2(142.,17.);
@@ -3974,15 +4071,16 @@ function prepareMerch(){
 let merchBuffers
 function drawMerch(eye,front,right,up,scale){
  if(!entered||inBowl||Y<3)return
- for(const site of merchSites){
+ for(const site of displaySites()){
   const dx=site[0]-eye[0],dz=site[1]-eye[2]
   if(dx*dx+dz*dz>32*32||dx*front[0]+dz*front[2]<-2.8)continue
-  paintShop()
+  if(!upstairs())paintShop()
   const p=merchProgram
   g.useProgram(p)
+  g.uniform1f(loc('displayRise',p),upstairs()?upperRise:0)
   g.uniform1i(loc('shopScreen',p),12)
   const a=interaction
-  g.uniform1f(loc('highlight',p),a?.m===shopMachines[merchSites.indexOf(site)]&&a.hover?(a.press>0?.34:.16):0)
+  g.uniform1f(loc('highlight',p),a&&!upstairs()&&a.m===shopMachines[merchSites.indexOf(site)]&&a.hover?(a.press>0?.34:.16):0)
   for(const [name,v] of Object.entries({eye,front,rightV:right,upV:up}))g.uniform3fv(loc(name,p),v)
   g.uniform2fv(loc('scale',p),scale);g.uniform4fv(loc('site',p),site)
   g.uniform1i(loc('atlas',p),11);g.uniform1i(loc('ready',p),merchReady)
@@ -4442,7 +4540,7 @@ const indoors=()=>inBowl||ticket===2&&!entered
 const menu=[['Хот-дог',170],['Бургер',220],['Напиток',90]]
 let orderMenu=false
 function foodCounter(){
- if(upstairs()||!inFoyer()||Y<3.36)return false
+ if(!inFoyer()||Y<3.36)return false
  return sectors.some(s=>{
   if(s.id%2!==0)return false
   const [u,r]=sectorCoords(s,X,Z)
@@ -4489,7 +4587,7 @@ function tunnelWallBlocks(x,y,z,pad){
 function lobbyBlocked(x,y,z,camera=false){
  if(tunnelWallBlocks(x,y,z,camera?.14:.27))return true
  if(!entered||inBowl)return false
- if(!upstairs()&&merchBlocks(x,y,z,camera?.10:.30))return true
+ if(merchBlocks(x,y,z,camera?.10:.30))return true
  if(y<5.38&&terminals.some(m=>m.blocks(x,z,camera?.09:.29)))return true
  const r=foyerRadius(x,z)
  if(camera&&abs(X)<2.05&&abs(Z-84)<3.7&&abs(x)<1.68&&z>=76&&z<88&&r>=56.34)return false
@@ -4510,7 +4608,7 @@ function lobbyBlocked(x,y,z,camera=false){
  for(const o of sectors){
   const [u,d]=sectorCoords(o,x,z)
 
-  if(!upstairs()&&o.id%2===0&&abs(u+9.6)<2.9&&d>53.78&&d<55.81&&y<6.86)return true
+  if(o.id%2===0&&abs(u+9.6)<2.9&&d>53.78&&d<56.38&&y<hallY()+3.23)return true
  }
  return false
 }
@@ -4655,8 +4753,8 @@ function action(){
 }
 let dxVisual=0,inspect=false
 let exposure=1,cameraY=0,boom=3.35
-function reset(k){sectors=lowerSectors;resetMotion();ledge=null;printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=false;for(const s of allSectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={}}
-function near(){return abs(Z-84)<3.6&&abs(X)<2.9}
+function reset(k){hallBoom=3.35;lastCameraTime=-1;sectors=lowerSectors;resetMotion();ledge=null;printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=false;for(const s of allSectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={}}
+function near(){return Y<7&&abs(Z-84)<3.6&&abs(X)<2.9}
 onkeydown=e=>{
  if(settingsOpen){
   if(e.code==='Escape'||e.code==='F2'){e.preventDefault();openSettings(false)}
@@ -4692,6 +4790,7 @@ function radialLane(x,z){
  return abs(a-mid*PI/30)<PI/30-.23/(8+radius(x,z))
 }
 function stairPath(x,z){
+ if(Y>8||entered&&liftAt(X,Z))return null
  if(abs(x)<17.5&&z>=69.75&&z<79.75)return [(z-69.75)/.5,.18,.18]
  return null
 }
@@ -4848,16 +4947,15 @@ function tick(dt){
  
  yaw+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*2
  pitch=clamp(pitch+((keys.ArrowDown||0)-(keys.ArrowUp||0))*dt,locker()?-1.48:-.29,1.08)
- if(abs(Z-84)<.53&&abs(X)<2.23&&gate>.65)opened=true;gate=clamp(gate+dt*(opened?1.6:-1.6),0,1)
+ if(Y<7&&abs(Z-84)<.53&&abs(X)<2.23&&gate>.65)opened=true;gate=clamp(gate+dt*(opened?1.6:-1.6),0,1)
  let forward=locked||paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyW||0)-(keys.KeyS||0)
  let side=locked||paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyD||0)-(keys.KeyA||0)
  if(paintTask||mascotLocks()||kickLeft>0)jump=false
  const analog=!forward&&!side&&!locked&&!paintTask&&!wheelOpen&&!orderMenu&&!mascotLocks()&&kickLeft<=0
- if(analog){forward=mobile.y;side=mobile.x}
- const mag=hypot(forward,side),fastWalk=analog?mag>.64:keys.ShiftLeft||keys.ShiftRight
- // dx and dz retain stick magnitude, so the final velocity is proportional to travel.
- let speed=mag?(analog||fastWalk?6.704:keys.ControlLeft||keys.ControlRight?1.58:4.288):0
- const basis=analog&&mobile.enabled?mobile.follow(dt):yaw
+ if(analog&&mobile.enabled)forward=mobile.pace?1:0
+ const mag=hypot(forward,side),fastWalk=analog?mobile.pace===2:keys.ShiftLeft||keys.ShiftRight
+ let speed=mag?(fastWalk?6.704:keys.ControlLeft||keys.ControlRight?1.58:4.288):0
+ const basis=yaw
  let dx=(sin(basis)*forward+cos(basis)*side)/max(1,mag),dz=(cos(basis)*forward-sin(basis)*side)/max(1,mag)
  if(roll){
   const t=1-roll/.9
@@ -4905,8 +5003,8 @@ function tick(dt){
  if(entered&&!inBowl){
   const next=liftAt(x,z,.2)
   if(next){
-   if(abs(next.d)>1.32||abs(next.d)<.22||abs(next.y-Y)>.35)return
-   if(!riding&&next.dir*(next.r-60.5)>0)return
+   if(abs(next.d)>1.32||abs(next.d)<.22||abs(next.y-Y)>.28||!ground)return
+   if(!riding&&(next.dir*(next.r-60.5)>0||min(next.r-53,68-next.r)>.16))return
    X=x;Z=z;return
   }
   if(riding&&riding.r>53.25&&riding.r<67.75)return
@@ -4967,12 +5065,11 @@ function tick(dt){
  }
  if(riding){
   const {s,d,r,dir}=riding
-  const along=vx*sin(s.angle)/1.22-vz*cos(s.angle)
   const lateral=vx*cos(s.angle)+vz*sin(s.angle)
   const u=dir>0?clamp(d+lateral*dt,-1.3,-.25):clamp(d+lateral*dt,.25,1.3)
-  const t=r+dir*clamp(1.5+dir*along,1,3)*dt
+  const t=r+dir*liftSpeed*dt
   ;[X,,Z]=s.point(5+u,t)
-  Y=3.63+upperRise*clamp((t-53)/15,0,1);vy=0;ground=true
+  Y=liftHeight(t);vy=0;ground=true
  }else{
   move(clamp(X+vx*dt,-96,96),Z);move(X,clamp(Z+vz*dt,-28,222))
  }
@@ -4990,7 +5087,7 @@ function tick(dt){
  if(st&&ground)target=st[1]+(st[0]-.5)*st[2]
  cameraY+=(target-cameraY)*(1-Math.exp(-dt*(ground?16:23)))
  jump=false
- animateLong(dt,X-oldX,Z-oldZ,beforeStair,st,oldHeading,locked)
+ animateLong(dt,...(entered&&!inBowl&&liftAt(X,Z)?[0,0]:[X-oldX,Z-oldZ]),beforeStair,st,oldHeading,locked)
  el('ask').textContent=canPickup()?'E   Взять баллончик':paintTask&&!orderMenu?sprayPrompt():orderMenu?menu.map(([n,p],i)=>(i+1)+' · '+n+' '+p+' ₽').join('　　 ')+'　　 Esc · Закрыть':roll?'':nearBay()?(nearBay().open?'E   Закрыть ворота':'E   Открыть ворота для заливочной машины'):bench()?('E   '+(sideDoor().open?'Закрыть':'Открыть')+' · '+(X>0?'Хозяева':'Гости')):nearIce()?(iceOpen?'E   Закрыть калитку':'E   Открыть калитку на лёд'):sectorInteraction()?.hint|| (foodCounter()?'E   Сделать заказ у продавца':near()?(opened?'E   Закрыть двери':'E   Открыть двери'):climbing?'WASD   Перемещение   ·   Отпусти пробел для спуска':vault?'':low?'W + Пробел   Перемахнуть':wall?'W + Пробел   Взобраться':X<-5&&Z>11&&Z<35?'Оранжевая кромка   ·   Удерживай W + Пробел':sprayPrompt())
  if(mobile.enabled){
   const ask=el('ask')
@@ -5048,6 +5145,26 @@ function portalBlocksCamera(x,y,z){
  const r=hypot(dx,dz)
  return r>=10.08&&r<=19.24&&abs(Math.atan2(dx,dz)-7*PI/30)<=PI/15+.22/r
 }
+let hallBoom=3.35,lastCameraTime=-1
+function ridePitch(ride,yaw,pitch){
+ if(!ride)return pitch
+ const slope=clamp(min(ride.r-53,68-ride.r)/1.7,0,1)
+ const along=sin(yaw)*sin(ride.s.angle)/1.22-cos(yaw)*cos(ride.s.angle)
+ return clamp(pitch-smooth(slope)*Math.atan(1.15*along),-1.18,1.22)
+}
+function foyerCamera(origin,front,blocked,distance,time){
+ const dt=lastCameraTime<0?.016:clamp(time-lastCameraTime,0,.1)
+ lastCameraTime=time
+ const sample=t=>origin.map((n,j)=>n-front[j]*t)
+ let limit=distance+.42
+ for(let t=.04;t<limit;t+=.045){
+  if(blocked(...sample(t))){limit=t-.045;break}
+ }
+ const target=clamp(limit-.38,.05,distance)
+ hallBoom+=(target-hallBoom)*(1-Math.exp(-dt*(target<hallBoom?22:5)))
+ hallBoom=clamp(hallBoom,0,max(0,limit-.065))
+ return sample(hallBoom)
+}
 function draw(){
  if(indoors()||inFoyer()||Z>75)requestKit()
  if(!indoors()&&!inFoyer())heroPass()
@@ -5057,14 +5174,26 @@ function draw(){
  const w=Math.floor(width*r),h=Math.floor(height*r)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  g.viewport(0,0,w,h);g.clear(g.DEPTH_BUFFER_BIT)
- let front=[sin(yaw)*cos(pitch),-sin(pitch),cos(yaw)*cos(pitch)],right=[cos(yaw),0,-sin(yaw)],up=[sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]
+ const ride=entered&&!inBowl&&liftAt(X,Z)
+ const viewPitch=ridePitch(ride,yaw,pitch)
+ let front=[sin(yaw)*cos(viewPitch),-sin(viewPitch),cos(yaw)*cos(viewPitch)],right=[cos(yaw),0,-sin(yaw)],up=[sin(yaw)*sin(viewPitch),cos(viewPitch),cos(yaw)*sin(viewPitch)]
  let closeView=mobile.inspect||inspect&&locker(),stadium=indoors()
  const playerPass=Y>3.32&&Y<hallY()+1.77&&tunnelAt(sectors,X,Z,1.3)
  const passageBlend=playerPass?clamp((playerPass.s.mouth-playerPass.r)/1.3,0,1):1
  const focus=closeView?1.52:locker()?1.28:1.48-.24*sin(PI*roll/.9)+(stadium?.2*clamp((Z-106)/8,0,1)*passageBlend:0)
  let eye=[X,cameraY+focus,Z]
  function blocked(u,h,v){
- if(liftAt(X,Z))return false
+ if(entered&&!inBowl){
+  const shaft=liftAt(u,v,.35)
+  if(shaft)return abs(shaft.d)>liftSide-.19||h<shaft.y+.32||h>shaft.y+hallClearance-.26||abs(shaft.d)<.13&&h<shaft.y+1.08
+  if(ride){
+   const [q,r]=ride.s.coords(u,v)
+   if(r>53&&r<68)return true
+   const base=liftHeight(r)
+   return h<base+.25||h>base+hallClearance-.25||abs(q-5)>4.8
+  }
+  if(h>hallY()+hallClearance-.24&& !tunnelAt(sectors,u,v))return true
+ }
  if(tunnelWallBlocks(u,h,v,.14))return true
  const cameraPath=tunnelAt(sectors,u,v)
  if(cameraPath&&Y>=hallY()-.3&&Y<hallY()+2.6){
@@ -5083,7 +5212,9 @@ function draw(){
  }
  return colliders.some(b=>b[6]!==3&&!openPanel(b)&&!(b===iceDoor&&iceSlide>.94)&&!(b===door&&gate>.65)&&h>b[1]-.12&&h<b[1]+b[4]+.12&&inside(b,u,v,.13))
  }
- if(!closeView){
+ if(!closeView&&inFoyer()){
+  eye=foyerCamera(eye,front,blocked,dist,clock)
+ }else if(!closeView){
  // Never start the camera at the target. Orbit up if an obstacle
  // leaves less than a shoulder's clearance behind the player.
  const base=renderHeight(),safe=1.03
@@ -5123,7 +5254,7 @@ function draw(){
  if(p===sky){g.disable(g.DEPTH_TEST);g.bindVertexArray(null);g.drawArrays(g.TRIANGLES,0,3);g.enable(g.DEPTH_TEST)}
  }
  g.uniform1f(loc('exposure'),exposure)
- g.uniform3fv(loc('eye'),eye);g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform1f(loc('gate'),gate);g.uniform1f(loc('clock'),clock);g.uniform1f(loc('iceSlide'),iceSlide);g.uniform1f(loc('home'),panels[1].t);g.uniform1f(loc('away'),panels[0].t);for(let j=0;j<8;j++){
+ g.uniform3fv(loc('eye'),eye);g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform1f(loc('gate'),gate);g.uniform1f(loc('clock'),clock);g.uniform1f(loc('liftPhase'),(clock*liftSpeed*liftSteps/15)%1);g.uniform1f(loc('iceSlide'),iceSlide);g.uniform1f(loc('home'),panels[1].t);g.uniform1f(loc('away'),panels[0].t);for(let j=0;j<8;j++){
  let o=bays[j%4],{x,z,c,b}=leaf(o,j<4?-1:1,o.t)
  hinges.set([x,z,c,b],j*4)
  }
@@ -5146,7 +5277,7 @@ function draw(){
  const viewLens=locker()?(closeView?1.45:1.55):1.98
  visibleBatches(eye,front,right,up,viewLens*h/w,viewLens)
  drawTicketShells(eye,front)
- g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView&&(!interaction||interaction.t<.44))g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
+ g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView&&(!inFoyer()||hallBoom>.55)&&(!interaction||interaction.t<.44))g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
  const lens=locker()?(closeView?1.45:1.55):1.98
  drawArena(eye,front,right,up,[lens*h/w,lens])
  drawMerch(eye,front,right,up,[lens*h/w,lens])
@@ -5209,21 +5340,16 @@ if(location.hash==='#gates'){
 if(location.hash==='#locker')onkeydown({code:'Digit4'})
 // One owner per control. A finger keeps its role even outside the original target.
 const mobile=(()=>{
- const axis={x:0,y:0,enabled:false}
- const stick=el('stick'),knob=el('stickKnob'),button=el('touchAction')
+ const axis={enabled:false,pace:0}
+ const movement=el('movement'),button=el('touchAction')
  const fingers=new Map()
- let stickYaw=0,looking=false,followDelay=0,panelTap=null
- // Hold the movement basis fixed during a gesture. Rotating the camera
- // must not rotate the desired heading again on every simulation step.
- function follow(dt){
-  const strength=hypot(axis.x,axis.y)
-  followDelay=max(0,followDelay-dt)
-  if(!strength)return yaw
-  if(!looking&&!followDelay&&!axis.inspect&&!climbing&&!vault&&!roll){
-   const delta=stickYaw+Math.atan2(axis.x,axis.y)-yaw
-   yaw+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-6*dt))
+ let panelTap=null
+ function updatePace(){
+  axis.pace=0
+  for(const f of fingers.values()){
+   if(f.role==='touchRun')axis.pace=2
+   else if(f.role==='touchWalk'&&!axis.pace)axis.pace=1
   }
-  return stickYaw
  }
  function fitViewport(){
   const view=window.visualViewport
@@ -5240,7 +5366,7 @@ const mobile=(()=>{
   look:'M2 12Q12-2 22 12 12 26 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0'
  }
  function nearbyStand(){
-  return inFoyer()&&abs(Y-3.63)<.2&&merchSites.find(([x,z,nx,nz])=>{
+  return inFoyer()&&abs(Y-hallY())<.2&&displaySites().find(([x,z,nx,nz])=>{
    const depth=(x-X)*nx+(z-Z)*nz
    return depth>0&&depth<1.6&&abs((x-X)*nz-(z-Z)*nx)<1.52
   })
@@ -5265,13 +5391,8 @@ const mobile=(()=>{
   const f=fingers.get(id)
   if(!f)return
   fingers.delete(id)
-  if(f.role==='world'){looking=false;followDelay=.7}
   f.node.classList.remove('pressed')
-  if(f.role==='stick'){
-   axis.x=axis.y=0
-   stick.classList.remove('held')
-   knob.style.transform=''
-  }
+  updatePace()
   if(f.code)keys[f.code]=0
  }
  function clear(){
@@ -5294,7 +5415,7 @@ const mobile=(()=>{
   if(axis.inspect&&(!nearbyStand()||interaction))axis.inspect=false
   const modal=!!blocked()
   if(modal&&fingers.size)clear()
-  el('touchStack').hidden=stick.hidden=modal
+  el('touchStack').hidden=movement.hidden=modal
   el('touchClose').hidden=!(interaction||wheelOpen||orderMenu||mascotJournal)
   el('touchDrop').hidden=!(wheelOpen&&itemCan&&ground&&!vault&&!roll&&!climbing)
   el('touchFood').hidden=!orderMenu
@@ -5307,32 +5428,20 @@ const mobile=(()=>{
   if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label
  }
  function move(f,t){
-  if(f.role==='stick'){
-   const x=t.clientX-f.x,y=f.y-t.clientY,r=hypot(x,y)
-   // Double the thumb travel for the same input without changing maximum speed.
-   const sensitivity=.5
-   const strength=clamp((r*sensitivity/f.radius-.12)/.88,0,1)**1.35
-   if(strength&&!axis.x&&!axis.y){stickYaw=yaw;followDelay=0}
-   axis.x=x*strength/(r||1);axis.y=y*strength/(r||1)
-   knob.style.transform='translate('+axis.x*f.radius+'px,'+(-axis.y*f.radius)+'px)'
-  }else if(f.role==='world'){
+  if(f.role==='world'){
    yaw+=(t.clientX-f.x)*.006
    pitch=clamp(pitch+(t.clientY-f.y)*.005,locker()?-1.48:-.29,1.08)
    f.x=t.clientX;f.y=t.clientY
   }
  }
  function start(t){
-  const node=t.target.closest('#stick,#touchStack button,#world')
+  const node=t.target.closest('#movement button,#touchStack button,#world')
   if(!node||blocked()||[...fingers.values()].some(f=>f.node===node))return
   const f={node,role:node.id,x:t.clientX,y:t.clientY}
   fingers.set(t.identifier,f)
-  if(node===canvas){looking=true;return}
-  if(node===stick){
-   const b=stick.getBoundingClientRect()
-   f.x=b.left+b.width/2;f.y=b.top+b.height/2;f.radius=b.width*.31
-   stick.classList.add('held');move(f,t);return
-  }
+  if(node===canvas)return
   node.classList.add('pressed')
+  if(node.parentElement===movement){updatePace();return}
   if(node===el('touchItems'))toggleItemWheel(true)
   else if(node===button){
    const code=context()[2]
@@ -5365,7 +5474,7 @@ const mobile=(()=>{
     continue
    }
    if(e.type==='touchstart'){
-    if(blocked()||!t.target.closest('#world,#stick,#touchStack button'))continue
+    if(blocked()||!t.target.closest('#world,#movement button,#touchStack button'))continue
     if(e.cancelable)e.preventDefault()
     start(t)
    }else if(e.type==='touchmove'){
@@ -5391,7 +5500,7 @@ const mobile=(()=>{
   el('touchFood').append(choice)
  })
  resize()
- return Object.assign(axis,{update,follow})
+ return Object.assign(axis,{update})
 })()
 
 let stamp=performance.now()

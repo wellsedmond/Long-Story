@@ -29,33 +29,89 @@ function foyerLayout(upper=false){
 }
 function sectorCoords(s,x,z){return s.coords(x,z)}
 const lifts=foyerLayout().filter(s=>s.id%2===0)
+const liftSpeed=1.5, liftSteps=80, hallClearance=4.8, liftSide=1.76
+// Quadratic easing over the first and last 8% gives level landings.
+function liftHeight(r){
+ const t=Math.max(0,Math.min(1,(r-53)/15)),q=Math.min(t,1-t)
+ const f=(q<.08?q*q/.16:q-.04)/.92
+ return 3.63+upperRise*(t<.5?f:1-f)
+}
 function liftAt(x,z,pad=0){
  for(const s of lifts){
   const [u,r]=s.coords(x,z),d=u-5
   if(r>=53&&r<=68&&Math.abs(d)<1.6+pad)
-   return {s,r,d,dir:d<0?1:-1,y:3.63+(r-53)*upperRise/15}
+   return {s,r,d,dir:d<0?1:-1,y:liftHeight(r)}
  }
 }
-function liftGeometry(face,beam,cube,set){
- for(const s of lifts){
-  const p=(u,t,y=0)=>s.point(5+u,53+15*t,3.63+upperRise*t+y)
-  for(const u of [-1.6,0,1.6]){
-   set(42)
-   face(0x485569,p(u,0,-.3),p(u,1,-.3),p(u,1,.95),p(u,0,.95))
-   beam(0x18263a,p(u,0,.96),p(u,1,.96),.11)
-   set(8);beam(0xffcd59,p(u,0,.81),p(u,1,.81),.035)
+// Clip each annular panel exactly at the three edges of the shaft opening.
+// Both floors share the same world coordinates as the escalator side walls.
+function cutShaft(points,s,upper,emit){
+ if(!s){emit(points);return}
+ const local=p=>s.coords(p[0],p[2])
+ subtractOpening(points,[p=>local(p)[0]-5+liftSide,p=>5+liftSide-local(p)[0],
+                       p=>upper?68-local(p)[1]:local(p)[1]-53],emit)
+}
+function subtractOpening(points,planes,emit){
+ for(const distance of planes){
+  const inside=[],outside=[]
+  for(let i=0;i<points.length;i++){
+   const a=points[i],b=points[(i+1)%points.length],u=distance(a),v=distance(b)
+   ;(u>=0?inside:outside).push(a)
+   if((u>=0)!==(v>=0)){
+    const p=a.map((n,j)=>n+(b[j]-n)*u/(u-v))
+    inside.push(p);outside.push(p)
+   }
   }
-  // Enclose the shaft beyond the lower concourse glazing.
-  set(41)
-  for(const u of [-1.76,1.76])
-   face(0xe4e1dc,p(u,.09,-.5),p(u,.95,-.5),p(u,.95,3.8),p(u,.09,3.8))
-  face(0xf6f3eb,p(-1.76,.09,3.8),p(1.76,.09,3.8),p(1.76,.95,3.8),p(-1.76,.95,3.8))
-  set(8)
-  for(let i=1;i<10;i++)beam(0xfff5dc,p(-1.5,i/10,3.7),p(1.5,i/10,3.7),.08)
-  for(const side of [-1,1])for(let i=0;i<80;i++){
-   const t=i/80
+  if(outside.length>=3)emit(outside)
+  points=inside
+  if(points.length<3)return
+ }
+}
+function liftGeometry(face,beam,set){
+ const cuts=[0,.02,.04,.06,.08,.92,.94,.96,.98,1]
+ for(const s of lifts){
+  const p=(u,t,y=0)=>s.point(5+u,53+15*t,liftHeight(53+15*t)+y)
+  // Return walls close the gap below the flight and above its sloping soffit.
+  for(const u of [-liftSide,liftSide]){
+   set(41)
+   const wall=u*1.006
+   face(0xe4e1dc,p(wall,0,-.22),p(wall,1,-upperRise-.22),
+        p(wall,1,hallClearance+.2),p(wall,0,upperRise+hallClearance+.2))
+  }
+  for(let i=1;i<cuts.length;i++){
+   const a=cuts[i-1],b=cuts[i]
+   set(41)
+   face(0xece9df,p(-liftSide,a,hallClearance),p(liftSide,a,hallClearance),p(liftSide,b,hallClearance),p(-liftSide,b,hallClearance))
+   set(42)
+   face(0x283645,p(-liftSide,a,-.16),p(-liftSide,b,-.16),p(liftSide,b,-.16),p(liftSide,a,-.16))
+   for(const u of [-liftSide,liftSide]){
+    set(41)
+    face(0xebe8de,p(u,a,-.2),p(u,b,-.2),p(u,b,hallClearance),p(u,a,hallClearance))
+    set(42)
+    beam(0x38536b,p(u*.99,a,1.3),p(u*.99,b,1.3),.12)
+   }
+   for(const u of [-1.6,0,1.6]){
+    set(42)
+    face(0x485569,p(u,a,-.18),p(u,b,-.18),p(u,b,.95),p(u,a,.95))
+    beam(0x18263a,p(u,a,.96),p(u,b,.96),.11)
+    set(8);beam(0xffcd59,p(u,a,.81),p(u,b,.81),.035)
+   }
+  }
+  for(let i=1;i<12;i++){
+   const t=i/12
+   set(42)
+   for(const u of [-1.72,1.72])beam(0x73828b,p(u,t,1.35),p(u,t,4.76),.055)
+   set(8);beam(0xfff5dc,p(-1.68,t,4.72),p(1.68,t,4.72),.075)
+  }
+  // One extra tread at each end. The shader clips moving edges to the landings.
+  for(const side of [-1,1]){
    set(92+s.id+(side>0?1:0))
-   cube(0x667381,p(.8*side,t,-.13),[Math.cos(s.angle)*1.48,0,Math.sin(s.angle)*1.48],[0,.26,0],[1.22*Math.sin(s.angle)*.195,0,-Math.cos(s.angle)*.195])
+   for(let i=-1;i<=liftSteps;i++){
+    const l=.8*side-.795,h=.8*side+.795
+    const step=(u,j,k)=>s.point(5+u,53+15*j/liftSteps,3.63+upperRise*k/liftSteps)
+    face(0x687685,step(l,i,i+.5),step(l,i+1,i+.5),step(h,i+1,i+.5),step(h,i,i+.5))
+    face(0x354352,step(l,i,i-.5),step(l,i,i+.5),step(h,i,i+.5),step(h,i,i-.5))
+   }
   }
  }
 }

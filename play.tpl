@@ -70,7 +70,7 @@ const indoors=()=>inBowl||ticket===2&&!entered
 const menu=[['Хот-дог',170],['Бургер',220],['Напиток',90]]
 let orderMenu=false
 function foodCounter(){
- if(upstairs()||!inFoyer()||Y<3.36)return false
+ if(!inFoyer()||Y<3.36)return false
  return sectors.some(s=>{
   if(s.id%2!==0)return false
   const [u,r]=sectorCoords(s,X,Z)
@@ -117,7 +117,7 @@ function tunnelWallBlocks(x,y,z,pad){
 function lobbyBlocked(x,y,z,camera=false){
  if(tunnelWallBlocks(x,y,z,camera?.14:.27))return true
  if(!entered||inBowl)return false
- if(!upstairs()&&merchBlocks(x,y,z,camera?.10:.30))return true
+ if(merchBlocks(x,y,z,camera?.10:.30))return true
  if(y<5.38&&terminals.some(m=>m.blocks(x,z,camera?.09:.29)))return true
  const r=foyerRadius(x,z)
  if(camera&&abs(X)<2.05&&abs(Z-84)<3.7&&abs(x)<1.68&&z>=76&&z<88&&r>=56.34)return false
@@ -138,7 +138,7 @@ function lobbyBlocked(x,y,z,camera=false){
  for(const o of sectors){
   const [u,d]=sectorCoords(o,x,z)
 
-  if(!upstairs()&&o.id%2===0&&abs(u+9.6)<2.9&&d>53.78&&d<55.81&&y<6.86)return true
+  if(o.id%2===0&&abs(u+9.6)<2.9&&d>53.78&&d<56.38&&y<hallY()+3.23)return true
  }
  return false
 }
@@ -211,8 +211,8 @@ function action(){
 }
 let dxVisual=0,inspect=false
 let exposure=1,cameraY=0,boom=3.35
-function reset(k){sectors=lowerSectors;resetMotion();ledge=null;printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=false;for(const s of allSectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={}}
-function near(){return abs(Z-84)<3.6&&abs(X)<2.9}
+function reset(k){hallBoom=3.35;lastCameraTime=-1;sectors=lowerSectors;resetMotion();ledge=null;printing=null;paintTask=null;inspect=false;orderMenu=false;pushHand=0;entered=inBowl=false;for(const s of allSectors){s.scanned=s.cleared=s.exitPass=false;s.open=s.swing=s.doorHold=0;s.doorDir=1}for(let o of [...panels,...bays]){o.open=false;o.t=0}iceOpen=false;iceSlide=0;ticket=hold=roll=fallPeak=0;vault=null;jump=false;X=k===2?-9:0;Z=k===2?13:k===3?80.6:-22;cameraY=Y=k===3?3.6:0;vy=yaw=heading=0;pitch=k===3?.18:.045;ground=true;climbing=false;opened=false;gate=0;boom=dist=3.35;keys={}}
+function near(){return Y<7&&abs(Z-84)<3.6&&abs(X)<2.9}
 onkeydown=e=>{
  if(settingsOpen){
   if(e.code==='Escape'||e.code==='F2'){e.preventDefault();openSettings(false)}
@@ -248,6 +248,7 @@ function radialLane(x,z){
  return abs(a-mid*PI/30)<PI/30-.23/(8+radius(x,z))
 }
 function stairPath(x,z){
+ if(Y>8||entered&&liftAt(X,Z))return null
  if(abs(x)<17.5&&z>=69.75&&z<79.75)return [(z-69.75)/.5,.18,.18]
  return null
 }
@@ -404,16 +405,15 @@ function tick(dt){
  
  yaw+=((keys.ArrowRight||0)-(keys.ArrowLeft||0))*dt*2
  pitch=clamp(pitch+((keys.ArrowDown||0)-(keys.ArrowUp||0))*dt,locker()?-1.48:-.29,1.08)
- if(abs(Z-84)<.53&&abs(X)<2.23&&gate>.65)opened=true;gate=clamp(gate+dt*(opened?1.6:-1.6),0,1)
+ if(Y<7&&abs(Z-84)<.53&&abs(X)<2.23&&gate>.65)opened=true;gate=clamp(gate+dt*(opened?1.6:-1.6),0,1)
  let forward=locked||paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyW||0)-(keys.KeyS||0)
  let side=locked||paintTask||wheelOpen||mascotLocks()||kickLeft>0?0:(keys.KeyD||0)-(keys.KeyA||0)
  if(paintTask||mascotLocks()||kickLeft>0)jump=false
  const analog=!forward&&!side&&!locked&&!paintTask&&!wheelOpen&&!orderMenu&&!mascotLocks()&&kickLeft<=0
- if(analog){forward=mobile.y;side=mobile.x}
- const mag=hypot(forward,side),fastWalk=analog?mag>.64:keys.ShiftLeft||keys.ShiftRight
- // dx and dz retain stick magnitude, so the final velocity is proportional to travel.
- let speed=mag?(analog||fastWalk?6.704:keys.ControlLeft||keys.ControlRight?1.58:4.288):0
- const basis=analog&&mobile.enabled?mobile.follow(dt):yaw
+ if(analog&&mobile.enabled)forward=mobile.pace?1:0
+ const mag=hypot(forward,side),fastWalk=analog?mobile.pace===2:keys.ShiftLeft||keys.ShiftRight
+ let speed=mag?(fastWalk?6.704:keys.ControlLeft||keys.ControlRight?1.58:4.288):0
+ const basis=yaw
  let dx=(sin(basis)*forward+cos(basis)*side)/max(1,mag),dz=(cos(basis)*forward-sin(basis)*side)/max(1,mag)
  if(roll){
   const t=1-roll/.9
@@ -461,8 +461,8 @@ function tick(dt){
  if(entered&&!inBowl){
   const next=liftAt(x,z,.2)
   if(next){
-   if(abs(next.d)>1.32||abs(next.d)<.22||abs(next.y-Y)>.35)return
-   if(!riding&&next.dir*(next.r-60.5)>0)return
+   if(abs(next.d)>1.32||abs(next.d)<.22||abs(next.y-Y)>.28||!ground)return
+   if(!riding&&(next.dir*(next.r-60.5)>0||min(next.r-53,68-next.r)>.16))return
    X=x;Z=z;return
   }
   if(riding&&riding.r>53.25&&riding.r<67.75)return
@@ -523,12 +523,11 @@ function tick(dt){
  }
  if(riding){
   const {s,d,r,dir}=riding
-  const along=vx*sin(s.angle)/1.22-vz*cos(s.angle)
   const lateral=vx*cos(s.angle)+vz*sin(s.angle)
   const u=dir>0?clamp(d+lateral*dt,-1.3,-.25):clamp(d+lateral*dt,.25,1.3)
-  const t=r+dir*clamp(1.5+dir*along,1,3)*dt
+  const t=r+dir*liftSpeed*dt
   ;[X,,Z]=s.point(5+u,t)
-  Y=3.63+upperRise*clamp((t-53)/15,0,1);vy=0;ground=true
+  Y=liftHeight(t);vy=0;ground=true
  }else{
   move(clamp(X+vx*dt,-96,96),Z);move(X,clamp(Z+vz*dt,-28,222))
  }
@@ -546,7 +545,7 @@ function tick(dt){
  if(st&&ground)target=st[1]+(st[0]-.5)*st[2]
  cameraY+=(target-cameraY)*(1-Math.exp(-dt*(ground?16:23)))
  jump=false
- animateLong(dt,X-oldX,Z-oldZ,beforeStair,st,oldHeading,locked)
+ animateLong(dt,...(entered&&!inBowl&&liftAt(X,Z)?[0,0]:[X-oldX,Z-oldZ]),beforeStair,st,oldHeading,locked)
  el('ask').textContent=canPickup()?'E   Взять баллончик':paintTask&&!orderMenu?sprayPrompt():orderMenu?menu.map(([n,p],i)=>(i+1)+' · '+n+' '+p+' ₽').join('　　 ')+'　　 Esc · Закрыть':roll?'':nearBay()?(nearBay().open?'E   Закрыть ворота':'E   Открыть ворота для заливочной машины'):bench()?('E   '+(sideDoor().open?'Закрыть':'Открыть')+' · '+(X>0?'Хозяева':'Гости')):nearIce()?(iceOpen?'E   Закрыть калитку':'E   Открыть калитку на лёд'):sectorInteraction()?.hint|| (foodCounter()?'E   Сделать заказ у продавца':near()?(opened?'E   Закрыть двери':'E   Открыть двери'):climbing?'WASD   Перемещение   ·   Отпусти пробел для спуска':vault?'':low?'W + Пробел   Перемахнуть':wall?'W + Пробел   Взобраться':X<-5&&Z>11&&Z<35?'Оранжевая кромка   ·   Удерживай W + Пробел':sprayPrompt())
  if(mobile.enabled){
   const ask=el('ask')
@@ -604,6 +603,26 @@ function portalBlocksCamera(x,y,z){
  const r=hypot(dx,dz)
  return r>=10.08&&r<=19.24&&abs(Math.atan2(dx,dz)-7*PI/30)<=PI/15+.22/r
 }
+let hallBoom=3.35,lastCameraTime=-1
+function ridePitch(ride,yaw,pitch){
+ if(!ride)return pitch
+ const slope=clamp(min(ride.r-53,68-ride.r)/1.7,0,1)
+ const along=sin(yaw)*sin(ride.s.angle)/1.22-cos(yaw)*cos(ride.s.angle)
+ return clamp(pitch-smooth(slope)*Math.atan(1.15*along),-1.18,1.22)
+}
+function foyerCamera(origin,front,blocked,distance,time){
+ const dt=lastCameraTime<0?.016:clamp(time-lastCameraTime,0,.1)
+ lastCameraTime=time
+ const sample=t=>origin.map((n,j)=>n-front[j]*t)
+ let limit=distance+.42
+ for(let t=.04;t<limit;t+=.045){
+  if(blocked(...sample(t))){limit=t-.045;break}
+ }
+ const target=clamp(limit-.38,.05,distance)
+ hallBoom+=(target-hallBoom)*(1-Math.exp(-dt*(target<hallBoom?22:5)))
+ hallBoom=clamp(hallBoom,0,max(0,limit-.065))
+ return sample(hallBoom)
+}
 function draw(){
  if(indoors()||inFoyer()||Z>75)requestKit()
  if(!indoors()&&!inFoyer())heroPass()
@@ -613,14 +632,26 @@ function draw(){
  const w=Math.floor(width*r),h=Math.floor(height*r)
  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
  g.viewport(0,0,w,h);g.clear(g.DEPTH_BUFFER_BIT)
- let front=[sin(yaw)*cos(pitch),-sin(pitch),cos(yaw)*cos(pitch)],right=[cos(yaw),0,-sin(yaw)],up=[sin(yaw)*sin(pitch),cos(pitch),cos(yaw)*sin(pitch)]
+ const ride=entered&&!inBowl&&liftAt(X,Z)
+ const viewPitch=ridePitch(ride,yaw,pitch)
+ let front=[sin(yaw)*cos(viewPitch),-sin(viewPitch),cos(yaw)*cos(viewPitch)],right=[cos(yaw),0,-sin(yaw)],up=[sin(yaw)*sin(viewPitch),cos(viewPitch),cos(yaw)*sin(viewPitch)]
  let closeView=mobile.inspect||inspect&&locker(),stadium=indoors()
  const playerPass=Y>3.32&&Y<hallY()+1.77&&tunnelAt(sectors,X,Z,1.3)
  const passageBlend=playerPass?clamp((playerPass.s.mouth-playerPass.r)/1.3,0,1):1
  const focus=closeView?1.52:locker()?1.28:1.48-.24*sin(PI*roll/.9)+(stadium?.2*clamp((Z-106)/8,0,1)*passageBlend:0)
  let eye=[X,cameraY+focus,Z]
  function blocked(u,h,v){
- if(liftAt(X,Z))return false
+ if(entered&&!inBowl){
+  const shaft=liftAt(u,v,.35)
+  if(shaft)return abs(shaft.d)>liftSide-.19||h<shaft.y+.32||h>shaft.y+hallClearance-.26||abs(shaft.d)<.13&&h<shaft.y+1.08
+  if(ride){
+   const [q,r]=ride.s.coords(u,v)
+   if(r>53&&r<68)return true
+   const base=liftHeight(r)
+   return h<base+.25||h>base+hallClearance-.25||abs(q-5)>4.8
+  }
+  if(h>hallY()+hallClearance-.24&& !tunnelAt(sectors,u,v))return true
+ }
  if(tunnelWallBlocks(u,h,v,.14))return true
  const cameraPath=tunnelAt(sectors,u,v)
  if(cameraPath&&Y>=hallY()-.3&&Y<hallY()+2.6){
@@ -639,7 +670,9 @@ function draw(){
  }
  return colliders.some(b=>b[6]!==3&&!openPanel(b)&&!(b===iceDoor&&iceSlide>.94)&&!(b===door&&gate>.65)&&h>b[1]-.12&&h<b[1]+b[4]+.12&&inside(b,u,v,.13))
  }
- if(!closeView){
+ if(!closeView&&inFoyer()){
+  eye=foyerCamera(eye,front,blocked,dist,clock)
+ }else if(!closeView){
  // Never start the camera at the target. Orbit up if an obstacle
  // leaves less than a shoulder's clearance behind the player.
  const base=renderHeight(),safe=1.03
@@ -679,7 +712,7 @@ function draw(){
  if(p===sky){g.disable(g.DEPTH_TEST);g.bindVertexArray(null);g.drawArrays(g.TRIANGLES,0,3);g.enable(g.DEPTH_TEST)}
  }
  g.uniform1f(loc('exposure'),exposure)
- g.uniform3fv(loc('eye'),eye);g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform1f(loc('gate'),gate);g.uniform1f(loc('clock'),clock);g.uniform1f(loc('iceSlide'),iceSlide);g.uniform1f(loc('home'),panels[1].t);g.uniform1f(loc('away'),panels[0].t);for(let j=0;j<8;j++){
+ g.uniform3fv(loc('eye'),eye);g.uniform3f(loc('player'),X,renderHeight(),Z);g.uniform1f(loc('head'),heading);g.uniform1f(loc('gate'),gate);g.uniform1f(loc('clock'),clock);g.uniform1f(loc('liftPhase'),(clock*liftSpeed*liftSteps/15)%1);g.uniform1f(loc('iceSlide'),iceSlide);g.uniform1f(loc('home'),panels[1].t);g.uniform1f(loc('away'),panels[0].t);for(let j=0;j<8;j++){
  let o=bays[j%4],{x,z,c,b}=leaf(o,j<4?-1:1,o.t)
  hinges.set([x,z,c,b],j*4)
  }
@@ -702,7 +735,7 @@ function draw(){
  const viewLens=locker()?(closeView?1.45:1.55):1.98
  visibleBatches(eye,front,right,up,viewLens*h/w,viewLens)
  drawTicketShells(eye,front)
- g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView&&(!interaction||interaction.t<.44))g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
+ g.uniform4fv(loc('bones[0]'),doorPushPose());g.uniform1i(loc('pass'),1);g.bindVertexArray(man);if(!closeView&&(!inFoyer()||hallBoom>.55)&&(!interaction||interaction.t<.44))g.drawElements(g.TRIANGLES,ni,g.UNSIGNED_INT,0)
  const lens=locker()?(closeView?1.45:1.55):1.98
  drawArena(eye,front,right,up,[lens*h/w,lens])
  drawMerch(eye,front,right,up,[lens*h/w,lens])
